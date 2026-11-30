@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Prayog · pitch deck · Team LastCommit</title>
+<!--
+  Source of pitch/Prayog-pitch.pdf. Build it with:  npm run deck
+  (prints this page to PDF with headless Chrome or Edge; one slide per page, 16:9).
+-->
+<style>
+  @font-face { font-family: "Serif4"; font-style: normal; font-weight: 200 900; src: url("../node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2") format("woff2-variations"); }
+  @font-face { font-family: "Serif4"; font-style: italic; font-weight: 200 900; src: url("../node_modules/@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-italic.woff2") format("woff2-variations"); }
+  @font-face { font-family: "Hand"; font-weight: 400 700; src: url("../node_modules/@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2") format("woff2-variations"); }
+  @page { size: 13.333in 7.5in; margin: 0; }
+  :root { --ink: #1c2433; --paper: #f4ecd9; --navy: #1b2638; --accent: #a23b2a; --gold: #d6a546; --soft: rgba(28, 36, 51, 0.68); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #222; }
+  body { font-family: "Serif4", Georgia, serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 13.333in; height: 7.5in; position: relative; overflow: hidden; background: var(--paper); page-break-after: always; break-after: page; padding: 0.62in 0.8in 0.6in; }
+  .slide.dark { background: var(--navy); color: #efe6d2; }
+  .kicker { font: 650 12.5pt/1 "Serif4"; letter-spacing: 0.26em; text-transform: uppercase; color: var(--accent); }
+  .dark .kicker { color: var(--gold); }
+  h1 { font: 700 40pt/1.08 "Serif4"; margin: 0.16in 0 0.2in; letter-spacing: -0.01em; }
+  h2 { font: 650 19pt/1.2 "Serif4"; margin: 0 0 0.06in; }
+  p, li { font: 400 17pt/1.42 "Serif4"; margin: 0 0 0.1in; }
+  .lede { font: italic 400 21pt/1.4 "Serif4"; color: var(--soft); max-width: 9.6in; }
+  .dark .lede { color: rgba(239, 230, 210, 0.8); }
+  ul { margin: 0; padding-left: 0.26in; }
+  li { margin-bottom: 0.11in; }
+  b, strong { font-weight: 680; }
+  .hand { font: 600 24pt/1.1 "Hand"; color: #2c3f66; }
+  .foot { position: absolute; left: 0.8in; right: 0.8in; bottom: 0.3in; display: flex; justify-content: space-between; font: 500 10pt/1 "Serif4"; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(28, 36, 51, 0.45); }
+  .dark .foot { color: rgba(239, 230, 210, 0.45); }
+  .cols { display: grid; gap: 0.5in; }
+  .c2 { grid-template-columns: 1fr 1fr; }
+  .c3 { grid-template-columns: 1fr 1fr 1fr; gap: 0.36in; }
+  img { display: block; width: 100%; border-radius: 6px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28); }
+  .shot { position: relative; }
+  .shot small { display: block; margin-top: 0.08in; font: 500 11.5pt/1.3 "Serif4"; color: var(--soft); }
+  .shot small b { color: var(--ink); }
+  .card { background: rgba(255, 252, 244, 0.72); border: 1px solid rgba(28, 36, 51, 0.14); border-radius: 10px; padding: 0.24in 0.28in; }
+  .dark .card { background: rgba(255, 255, 255, 0.06); border-color: rgba(239, 230, 210, 0.18); }
+  .num { font: italic 600 46pt/1 "Serif4"; color: var(--accent); }
+  .dark .num { color: var(--gold); }
+  table { border-collapse: collapse; width: 100%; font: 400 14.5pt/1.3 "Serif4"; }
+  th { text-align: left; font: 650 10.5pt/1.2 "Serif4"; letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); padding: 0 0.14in 0.08in 0; border-bottom: 1.5px solid rgba(28, 36, 51, 0.3); }
+  td { padding: 0.085in 0.14in 0.085in 0; border-bottom: 1px solid rgba(28, 36, 51, 0.12); }
+  td.hi { font-weight: 700; color: var(--accent); }
+  .flow { display: grid; grid-template-columns: 1fr auto 1.25fr auto 1.25fr; align-items: stretch; gap: 0.16in; margin-top: 0.22in; }
+  .flow .arrow { align-self: center; font: 400 30pt/1 "Serif4"; color: var(--accent); }
+  .flow h2 { font-size: 15.5pt; }
+  .flow p, .flow li { font-size: 13pt; line-height: 1.36; margin-bottom: 0.05in; }
+  .cover { padding: 0; }
+  .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 0; box-shadow: none; }
+  .cover .veil { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 8, 6, 0.97) 0%, rgba(10, 8, 6, 0.93) 36%, rgba(10, 8, 6, 0.3) 58%, rgba(10, 8, 6, 0) 76%); }
+  .cover .words { position: absolute; left: 0.9in; top: 1.7in; width: 6.2in; color: #efe6d2; }
+  .cover .title { font: italic 600 96pt/0.95 "Serif4"; color: var(--gold); }
+  .cover .rule { width: 2.2in; height: 2px; background: var(--gold); opacity: 0.7; margin: 0.3in 0 0.28in; }
+  .cover .sub { font: italic 400 24pt/1.32 "Serif4"; }
+  .cover .meta { margin-top: 0.6in; font: 600 12pt/1.7 "Serif4"; letter-spacing: 0.22em; text-transform: uppercase; opacity: 0.82; }
+  .step { display: grid; grid-template-columns: 0.52in 1fr; gap: 0.1in; align-items: baseline; margin-bottom: 0.13in; }
+  .step .n { font: 700 34pt/0.9 "Hand"; color: var(--accent); }
+  .step p { margin: 0; font-size: 15.5pt; line-height: 1.36; }
+  .tag { display: inline-block; font: 650 9.5pt/1 "Serif4"; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); border: 1px solid rgba(162, 59, 42, 0.5); border-radius: 99px; padding: 0.05in 0.12in; margin-right: 0.06in; }
+  @media screen { .slide { margin: 0.25in auto; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); } }
+</style>
+</head>
+<body>
+
+<!-- 1 -->
+<section class="slide cover dark">
+  <img src="../docs/screenshots/hero.jpg" alt="" style="width:126%;height:126%;left:9%;top:-19%" />
+  <div class="veil"></div>
+  <div class="words">
+    <div class="title">Prayog</div>
+    <div class="rule"></div>
+    <div class="sub">The physics book that performs its own experiments, and learns its reader.</div>
+    <div class="meta">Team LastCommit<br>EdTech / Future of Learning<br>Hack After Hours 2026</div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="slide">
+  <div class="kicker">The problem</div>
+  <h1>Physics is taught from still pictures<br>of moving things.</h1>
+  <div class="cols c3" style="margin-top:0.3in">
+    <div class="card">
+      <h2>A printed figure shows one case.</h2>
+      <p style="font-size:14.5pt">One parabola, one coil, one ray diagram. The physics is in what changes when you change something, and paper cannot change.</p>
+    </div>
+    <div class="card">
+      <h2>Wrong ideas survive right answers.</h2>
+      <p style="font-size:14.5pt">A student can compute a range and still believe a steeper shot always goes farther, or that there is no gravity in orbit.</p>
+    </div>
+    <div class="card">
+      <h2>Nobody is watching the individual.</h2>
+      <p style="font-size:14.5pt">In a class of forty, no teacher can know which private misunderstanding each student is carrying into the exam.</p>
+    </div>
+  </div>
+  <div style="display:flex;gap:0.3in;align-items:center;margin-top:0.42in">
+    <div class="num">2×</div>
+    <p style="margin:0;font-size:15pt;max-width:9.4in">the conceptual gain when students predict, test and discuss instead of listening, in Hake's survey of about 6,000 physics students (<i>Am. J. Phys.</i> 66, 64, 1998). The method is known. It has never fitted inside a textbook.</p>
+  </div>
+  <div class="foot"><span>Prayog</span><span>Who is affected: CBSE Class XI and XII students, and their teachers</span></div>
+</section>
+
+<!-- 3 -->
+<section class="slide">
+  <div class="kicker">The solution</div>
+  <h1>A textbook page that is also the laboratory.</h1>
+  <div class="cols" style="grid-template-columns: 7.2in 1fr; align-items:start">
+    <div class="shot"><img src="../docs/screenshots/spread.jpg" alt="An open spread of the book" /></div>
+    <div>
+      <div class="step"><span class="n">1</span><p><b>Predict.</b> Every lesson opens with a question whose wrong answers are the known misconceptions.</p></div>
+      <div class="step"><span class="n">2</span><p><b>Touch the drawing.</b> The figure is a live simulation. The margin fills with worked numbers as you drag.</p></div>
+      <div class="step"><span class="n">3</span><p><b>Lift the flap.</b> Read why, only after committing. The tutor names the idea you seem to hold.</p></div>
+      <div class="step"><span class="n">4</span><p><b>“Show me.”</b> The book runs the one experiment that contradicts it.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>Prayog</span><span>Runs in any browser · no install · no account</span></div>
+</section>
+
+<!-- 4 -->
+<section class="slide">
+  <div class="kicker">What is inside</div>
+  <h1 style="font-size:32pt;margin-bottom:0.16in">Six experiments from the NCERT syllabus.</h1>
+  <div class="cols c3" style="gap:0.22in 0.3in">
+    <div class="shot"><img src="../docs/screenshots/l1.jpg" alt="" /><small><b>XI · Ch 3</b> Projectile motion</small></div>
+    <div class="shot"><img src="../docs/screenshots/l2.jpg" alt="" /><small><b>XI · Ch 7</b> Satellites and escape</small></div>
+    <div class="shot"><img src="../docs/screenshots/l3.jpg" alt="" /><small><b>XI · Ch 13</b> The simple pendulum</small></div>
+    <div class="shot"><img src="../docs/screenshots/l4.jpg" alt="" /><small><b>XII · Ch 1</b> Coulomb's law and field lines</small></div>
+    <div class="shot"><img src="../docs/screenshots/l5.jpg" alt="" /><small><b>XII · Ch 6</b> Faraday and Lenz</small></div>
+    <div class="shot"><img src="../docs/screenshots/l6.jpg" alt="" /><small><b>XII · Ch 9</b> The convex lens</small></div>
+  </div>
+  <div class="foot"><span>Prayog</span><span>Every figure is drawn, lit and simulated in code: no images, no models, no audio files</span></div>
+</section>
+
+<!-- 5 -->
+<section class="slide dark">
+  <div class="kicker">Live demo · two minutes</div>
+  <h1>Watch the book change its mind about you.</h1>
+  <div class="cols c2" style="margin-top:0.2in">
+    <div>
+      <div class="step"><span class="n" style="color:var(--gold)">1</span><p>Switch on the lamp. The book opens and the first figure draws itself.</p></div>
+      <div class="step"><span class="n" style="color:var(--gold)">2</span><p>Turn to <b>Faraday and Lenz</b>. Predict, wrongly, that a magnet at rest drives a steady current.</p></div>
+      <div class="step"><span class="n" style="color:var(--gold)">3</span><p>Drag the magnet through the coil. Needle, lamp and charge all respond.</p></div>
+    </div>
+    <div>
+      <div class="step"><span class="n" style="color:var(--gold)">4</span><p>Lift the flap. The tutor pencils in the misconception it detected and offers <b>“show me”</b>.</p></div>
+      <div class="step"><span class="n" style="color:var(--gold)">5</span><p>The figure holds the magnet still inside the coil: zero. The belief drops, the note changes.</p></div>
+      <div class="step"><span class="n" style="color:var(--gold)">6</span><p>Jump to <b>Check yourself</b>: an adaptive quiz, and a bar chart of the reader that moves with every answer.</p></div>
+    </div>
+  </div>
+  <div class="cols c3" style="margin-top:0.1in;gap:0.3in;padding:0 1.0in">
+    <div class="shot"><img src="../docs/screenshots/l5.jpg" alt="" /><small style="color:rgba(239,230,210,.7)">the experiment</small></div>
+    <div class="shot"><img src="../docs/screenshots/spread.jpg" alt="" /><small style="color:rgba(239,230,210,.7)">the tutor's note</small></div>
+    <div class="shot"><img src="../docs/screenshots/report.jpg" alt="" /><small style="color:rgba(239,230,210,.7)">the reader's report</small></div>
+  </div>
+  <div class="foot"><span>Prayog</span><span>npm install · npm run dev · localhost:5173</span></div>
+</section>
+
+<!-- 6 -->
+<section class="slide">
+  <div class="kicker">The AI / data component</div>
+  <h1 style="font-size:34pt">A probabilistic model of one reader, updated by everything they do.</h1>
+  <div class="flow">
+    <div class="card">
+      <h2>Evidence</h2>
+      <ul>
+        <li>the prediction, asked cold</li>
+        <li>each quiz answer</li>
+        <li>lifting the flap</li>
+        <li>running an experiment</li>
+        <li>finishing a challenge</li>
+      </ul>
+    </div>
+    <div class="arrow">→</div>
+    <div class="card">
+      <h2>Beliefs</h2>
+      <p><b>Mastery:</b> Bayesian Knowledge Tracing, one probability per chapter, with slip, guess and learning terms.</p>
+      <p><b>Misconceptions:</b> one belief for each of 18 catalogued wrong ideas. Every wrong option in the book is tagged with the idea it reveals.</p>
+    </div>
+    <div class="arrow">→</div>
+    <div class="card">
+      <h2>Decisions</h2>
+      <p><b>The margin note</b> and the counter-experiment the figure performs.</p>
+      <p><b>The next question:</b> the one with the highest expected information gain.</p>
+      <p><b>The report:</b> mastery, misconceptions cleared, predicted score, what to read next.</p>
+    </div>
+  </div>
+  <p style="margin-top:0.26in;font-size:15pt;color:var(--soft)"><b style="color:var(--ink)">Why not a chatbot?</b> The book's decisions are small and specific: which of eighteen wrong ideas, which of six experiments. This model answers exactly that, every number in it can be explained to a teacher, it needs no network or API key, and the reader's data never leaves the device.</p>
+  <div class="foot"><span>Prayog</span><span>src/tutor · pure JavaScript · no dependencies</span></div>
+</section>
+
+<!-- 7 -->
+<section class="slide">
+  <div class="kicker">How we tested it</div>
+  <h1 style="font-size:34pt">Does the model recover a truth we planted?</h1>
+  <div class="cols" style="grid-template-columns: 1.08fr 1fr; gap:0.55in">
+    <div>
+      <p style="font-size:14.5pt;color:var(--soft)">4,000 simulated learners with hidden knowledge and hidden misconceptions answer all 24 items. Deterministic, in the repository: <b style="color:var(--ink)">npm run eval</b>.</p>
+      <table>
+        <tr><th>Predicting the next answer</th><th>AUC</th><th>Brier</th></tr>
+        <tr><td>Tutor (BKT)</td><td class="hi">0.692</td><td class="hi">0.220</td></tr>
+        <tr><td>Learner's running mean</td><td>0.555</td><td>0.255</td></tr>
+        <tr><td>Global base rate</td><td>0.500</td><td>0.247</td></tr>
+        <tr><td style="color:var(--soft)">Ceiling: true hidden state</td><td style="color:var(--soft)">0.848</td><td style="color:var(--soft)">0.141</td></tr>
+      </table>
+      <p style="font-size:13pt;color:var(--soft);margin-top:0.16in">Plus 25 unit tests: Bayes updates against hand-computed values, item-bank integrity, end-to-end tutor behaviour.</p>
+    </div>
+    <div>
+      <table>
+        <tr><th>Quiz questions asked</th><th>Adaptive</th><th>Random</th></tr>
+        <tr><td>0</td><td>0.570</td><td>0.570</td></tr>
+        <tr><td>3</td><td class="hi">0.788</td><td>0.661</td></tr>
+        <tr><td>6</td><td class="hi">0.833</td><td>0.726</td></tr>
+        <tr><td>12</td><td class="hi">0.835</td><td>0.794</td></tr>
+        <tr><td>18 (all)</td><td>0.826</td><td>0.827</td></tr>
+      </table>
+      <p style="font-size:13pt;color:var(--soft);margin-top:0.1in">Accuracy of the mastered / not-mastered call. The adaptive order gets in <b style="color:var(--ink)">6 questions</b> what a random order needs all 18 for.</p>
+      <p class="hand" style="font-size:19pt;margin-top:0.14in">honest limit: simulated learners, assumed parameters. Real classrooms are the next test.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Prayog</span><span>Full results: docs/eval-results.json</span></div>
+</section>
+
+<!-- 8 -->
+<section class="slide">
+  <div class="kicker">Technical execution</div>
+  <h1 style="font-size:34pt">One WebGL scene. Zero assets. Zero servers.</h1>
+  <div class="cols" style="grid-template-columns: 1fr 5.3in; gap:0.5in; align-items:start">
+    <ul>
+      <li style="font-size:15pt"><b>The whole book is 3D.</b> Page text is typeset onto canvases by our own typesetter (fractions, roots, pencil marks), so the camera can go anywhere.</li>
+      <li style="font-size:15pt"><b>Ink is a post-process.</b> Figure solids render into a G-buffer; the compositor finds edges in depth and normals and inks them with a hand's wobble.</li>
+      <li style="font-size:15pt"><b>Hatching is a shader.</b> Stroke width follows a drawing light and the lamp's real shadow map.</li>
+      <li style="font-size:15pt"><b>Drawn, then lifted.</b> Each figure starts sheared flat to match the reading camera, is revealed by a per-vertex pen time, then stands up.</li>
+      <li style="font-size:15pt"><b>One file per lesson.</b> Text, apparatus and physics together; the engine does the rest.</li>
+    </ul>
+    <div>
+      <div class="shot"><img src="../docs/screenshots/l6.jpg" alt="" /><small>Outlines, hatching, shadows, rays and glow, all computed every frame.</small></div>
+      <p style="margin-top:0.2in"><span class="tag">three.js</span><span class="tag">Vite</span><span class="tag">WebGL 2</span><span class="tag">WebAudio</span></p>
+    </div>
+  </div>
+  <div class="foot"><span>Prayog</span><span>All code written during the event · open-source libraries credited in the README</span></div>
+</section>
+
+<!-- 9 -->
+<section class="slide">
+  <div class="kicker">Impact and feasibility</div>
+  <h1 style="font-size:34pt">Built for the school that has a projector and no lab.</h1>
+  <div class="cols" style="grid-template-columns: 1fr 5.5in; gap:0.5in; align-items:start">
+    <div>
+      <div class="card" style="margin-bottom:0.16in;padding:0.18in 0.26in">
+        <h2>Who benefits</h2>
+        <p style="font-size:14pt;margin:0">Students who learn alone. Teachers who want to show an experiment in thirty seconds. Schools where the apparatus is locked in a cupboard.</p>
+      </div>
+      <div class="card" style="margin-bottom:0.16in;padding:0.18in 0.26in">
+        <h2>Why it can ship</h2>
+        <p style="font-size:14pt;margin:0">A static site: a USB stick or any free host. No per-student cost, no API bill, and no student data leaving the device.</p>
+      </div>
+      <div class="card" style="padding:0.18in 0.26in">
+        <h2>What we build next</h2>
+        <p style="font-size:14pt;margin:0">The rest of the syllabus (a new chapter is one file). A class view of the same model for teachers. Parameters fitted to real response logs. Hindi and Arabic text.</p>
+      </div>
+    </div>
+    <div class="shot"><img src="../docs/screenshots/report.jpg" alt="" /><small>Today the report is for one reader. Aggregated over a class, the same model tells a teacher which misconception to address tomorrow.</small></div>
+  </div>
+  <div class="foot"><span>Prayog</span><span>EdTech / Future of Learning</span></div>
+</section>
+
+<!-- 10 -->
+<section class="slide cover dark">
+  <img src="../docs/screenshots/closing.jpg" alt="" />
+  <div class="veil"></div>
+  <div class="words" style="top:2.1in">
+    <div class="title" style="font-size:72pt">Thank you.</div>
+    <div class="rule"></div>
+    <div class="sub">Prayog · Team LastCommit</div>
+    <div class="meta" style="margin-top:0.4in">github.com/bilal-feroz/hah26-LastCommit</div>
+  </div>
+</section>
+
+</body>
+</html>
