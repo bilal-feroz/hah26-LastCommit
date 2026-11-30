@@ -140,18 +140,18 @@ export function dialFace({ min = 0, max = 10, step = 1, major = 5, unit = 'V', c
   const cx = size / 2, cy = size * 0.78, R = size * 0.56;
   const a0 = Math.PI * 1.22, a1 = Math.PI * 1.78;
   g.strokeStyle = '#1c2433'; g.fillStyle = '#1c2433'; g.lineCap = 'round';
-  g.lineWidth = 2.4;
+  g.lineWidth = size * 0.014;
   g.beginPath(); g.arc(cx, cy, R, a0, a1); g.stroke();
   const n = Math.round((max - min) / step);
   for (let i = 0; i <= n; i++) {
     const a = a0 + ((a1 - a0) * i) / n, big = i % major === 0;
-    const r0 = R - (big ? 20 : 11);
-    g.lineWidth = big ? 2.6 : 1.5;
+    const r0 = R - size * (big ? 0.085 : 0.045);
+    g.lineWidth = size * (big ? 0.014 : 0.008);
     g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.stroke();
     if (big) {
       const val = min + i * step;
-      g.font = font(size * 0.085, { weight: 600 }); g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(String(centreZero ? Math.abs(val) : val), cx + Math.cos(a) * (r0 - 16), cy + Math.sin(a) * (r0 - 16));
+      g.font = font(size * 0.1, { weight: 700 }); g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(String(centreZero ? Math.abs(val) : val), cx + Math.cos(a) * (r0 - size * 0.07), cy + Math.sin(a) * (r0 - size * 0.07));
     }
   }
   g.font = font(size * 0.17, { weight: 600, italic: true, family: SERIF }); g.textAlign = 'center';
