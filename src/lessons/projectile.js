@@ -106,7 +106,10 @@ class ProjectileFigure extends Figure {
 
   get u() { return SPEEDS[this.options.speed]; }
 
-  primary() { this.fire(); }
+  primary() { this._showing = false; this.fire(); }
+
+  /** While the voice explains the two arrows there is always a ball in the air to look at. */
+  cue(name) { this._showing = name === 'watch'; this._gap = 0; }
 
   setAngle(a) {
     this.angle = clamp(a, rad(5), rad(85));
@@ -147,6 +150,7 @@ class ProjectileFigure extends Figure {
 
   update(dt) {
     this.knob.position.x += (-0.125 - this.knob.position.x) * Math.min(1, dt * 8);
+    if (this._showing && !this.flight && !this._staging && (this._gap -= dt) <= 0) this.fire();
     const f = this.flight;
     if (!f) { this.vx.set(V(0, 0, 0), V(0, 0, 0)); this.vy.set(V(0, 0, 0), V(0, 0, 0)); return; }
     f.t += dt * SLOW;
@@ -193,6 +197,7 @@ class ProjectileFigure extends Figure {
     this.path.setPoints([], 0);
     this.last = { th: f.th, u: f.u, R, level };
     this.flight = null;
+    this._gap = 0.75;
     this.notesChanged();
 
     const inCup = level && Math.abs(R - CUP) < 0.1;
@@ -214,6 +219,7 @@ class ProjectileFigure extends Figure {
   async stage(key) {
     if (key !== 'pair-30-60' || this._staging) return;
     this._staging = true;
+    this._showing = false;
     const until = async () => { while (this.flight && this.live) await wait(0.05); };
     await until();
     this.env.setOption?.('speed', 1);

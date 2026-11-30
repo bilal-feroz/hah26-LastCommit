@@ -378,6 +378,19 @@ class LensFigure extends Figure {
     });
   }
 
+  /**
+   * The voice says the rays "all meet again at one point": draw the screen back so that point hangs in
+   * the air in front of it, then on "put the screen exactly there" slide it home and the image snaps sharp.
+   */
+  cue(name) {
+    const run = (this._script = (this._script || 0) + 1);
+    const v = this.vOf(this.u);
+    if (name === 'yours' || !(v > 0 && v <= S_MAX)) return;
+    const from = this.s, to = name === 'blur' ? Math.min(S_MAX, v + 6) : name === 'focus' ? v : from;
+    if (to === from) return;
+    tween(name === 'blur' ? 1.2 : 1.3, (k) => { if (run === this._script) this.setScreen(lerp(from, to, k)); }, ease.inOut);
+  }
+
   update(dt) {
     // a flame is never quite still
     const f = 1 + 0.05 * Math.sin(this.t * 13.1) + 0.03 * Math.sin(this.t * 7.7 + 1.3);

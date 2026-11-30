@@ -432,6 +432,15 @@ class ChargesFigure extends Figure {
     this.glide(Math.min(R_MAX, r0 + 0.11), 0.55).then(() => { if (this.live && run === this._run) this.glide(r0, 0.6); });
   }
 
+  /** "Drag the right-hand sphere away, and watch the force fall": do exactly that once, then put it back. */
+  cue(name) {
+    if (name !== 'apart' || this._staging) return;
+    const r0 = this.r, run = this._run;
+    this.glide(Math.min(R_MAX, r0 + 0.2), 1.5)
+      .then(() => wait(0.7))
+      .then(() => { if (this.live && run === this._run) this.glide(r0, 1.2); });
+  }
+
   update(dt) {
     this.since += dt;
     if (this.dirty && this.since > 0.09) this.rebuild();

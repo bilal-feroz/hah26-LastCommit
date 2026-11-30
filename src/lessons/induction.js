@@ -200,6 +200,7 @@ class InductionFigure extends Figure {
   }
 
   onLive() {
+    if (this.narrated) return;          // the voice asks for each move as it describes it (see cue)
     // show the whole idea once without being asked: in, pause, out
     (async () => {
       await wait(0.3);
@@ -209,6 +210,17 @@ class InductionFigure extends Figure {
       if (this._auto) await this.slide(X_OUT, 0.8);
       this._auto = false;
     })();
+  }
+
+  /** In on "push the magnet in", left there while it is "held still", out again on "pull it out". */
+  cue(name) {
+    const run = (this._cued = (this._cued || 0) + 1);
+    if (name === 'yours') { this._auto = false; this._told = false; return; }
+    if (name !== 'in' && name !== 'out') return;
+    this._told = true;
+    this._auto = true;                  // from the first word the magnet is the book's to move
+    // a brisk push that starts as the instruction ends, so the needle jumps on the word "kicks"
+    wait(name === 'in' ? 1.3 : 0.95).then(() => { if (run === this._cued && this.live) this.slide(name === 'in' ? X_IN - 0.02 : X_OUT, 0.55); });
   }
 
   /** The tutor's counter-experiment: push the magnet in, then hold it dead still inside the coil. */
@@ -268,7 +280,7 @@ class InductionFigure extends Figure {
     // has the reader really tried holding the magnet still inside the coil?
     const inside = Math.abs(this.xm - CX) < 0.09;
     if (Math.abs(vRaw) > 0.04) { this.moved = true; this.still = 0; }
-    else if (inside && this.moved) { this.still += dt; if (this.still > 1.6) { this.ran('hold-still'); this.moved = false; } }
+    else if (inside && this.moved && (!this._told || this._staging)) { this.still += dt; if (this.still > 1.6) { this.ran('hold-still'); this.moved = false; } }
     if (byHand && Math.abs(this.emf) >= GOAL) this.done();
     this._nt = (this._nt || 0) + dt;
     if (this._nt > 0.15) { this._nt = 0; this.notesChanged(); }

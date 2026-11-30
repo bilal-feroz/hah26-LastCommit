@@ -54,6 +54,7 @@ export class Figure {
     this.options = {};
     this.focus = pose([0, 0.16, 0.02], 2.55, -0.3, 0.62);
     this.wide = null;
+    this.narrated = false;               // a voice is describing this figure and will ask for its moves
     this._ov = 0;
   }
 
@@ -355,6 +356,12 @@ export class Figure {
   notes() { return []; }
   setOption(id, i) { this.options[id] = i; }
   stage() {}
+
+  /**
+   * The narration has reached a line that names something the figure should do (see voice.js).
+   * 'yours' always means the same thing: the reader is being handed the controls, stop acting.
+   */
+  cue() {}
 
   /**
    * Take the figure away but keep its materials alive. Used for the copies built at start-up to

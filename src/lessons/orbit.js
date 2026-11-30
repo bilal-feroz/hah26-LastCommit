@@ -201,6 +201,7 @@ class OrbitFigure extends Figure {
   /** source is 'hand' (the reader), 'tutor' (a staged experiment) or 'auto' (the shot that greets you). */
   fire(source = 'hand', speed = this.speed) {
     if (!this.live) return;
+    if (source === 'hand') this._hand = true;
     const old = this.shot;
     if (old && !old.over && this.pts.length > 8) this.ghost(old);
     const o = orbitOf(speed);
@@ -325,6 +326,11 @@ class OrbitFigure extends Figure {
 
   onLive() {
     wait(0.4).then(() => { if (this.live && !this.fired) this.fire('auto', VC); });
+  }
+
+  /** "At 7.9 kilometres a second...": make sure the circular shot is in the air while it is explained. */
+  cue(name) {
+    if (name === 'orbit' && !this._hand && (!this.shot || this.shot.over)) this.fire('auto', VC);
   }
 
   idle() {
