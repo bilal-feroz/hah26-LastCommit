@@ -344,7 +344,7 @@ export function reportRight(report, lessons, pageNo) {
   });
   y += 3 * 44 + 18;
   y += flow(g, `Fig. ${lessons.length + 1}  What the book believes you have mastered. Each bar is a probability, updated after every answer. Predicted score on a fresh question: **${pct(report.readiness)}**.`, RX0, y, RW, { size: 26, italic: true, color: INK2, lh: 34 }) + 24;
-  regions.push({ kind: 'read', rect: [RX0 - 10, FIG_TEXT_Y - 50, RW + 20, y - FIG_TEXT_Y + 40], card: { k: 'The learner model', big: `${pct(report.readiness)} predicted`, html: 'Bayesian knowledge tracing: one probability of mastery per chapter, updated by every prediction, quiz answer, experiment and challenge.' } });
+  regions.push({ kind: 'read', rect: [RX0 - 10, FIG_TEXT_Y - 50, RW + 20, y - FIG_TEXT_Y + 40], card: { more: true, k: 'The learner model', big: `${pct(report.readiness)} predicted`, html: 'Bayesian knowledge tracing: one probability of mastery per chapter, updated by every prediction, quiz answer, experiment and challenge.' } });
 
   label(g, 'Spotted in your answers', RX0, y, { size: 15 });
   y += 34;

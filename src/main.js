@@ -16,6 +16,7 @@ import {
 } from './engine/pages.js';
 import { Flap, HandNote, Stamp, stampCanvas } from './engine/widgets.js';
 import { sound, unlock } from './engine/audio.js';
+import { Narrator } from './engine/voice.js';
 import { lessons } from './lessons/index.js';
 import { ReportFigure } from './lessons/report.js';
 import { Tutor } from './tutor/engine.js';
@@ -207,14 +208,17 @@ let mode = 'spread';
 let holdFig = 0;
 let time = 0;
 let nudged = 0;
+let glass = false;                     // the pointer is over words: hold the reading glass there
 
 const env = {
   sound,
   report: () => tutor.report(),
-  onLift: () => {
+  onLift: (fig) => {
     // the drawing leaves the paper: from here on the page under the figure is bare
     if (kit.lesson) { kit.rState = 'live'; page(cur, 'R', 'live'); }
     holdFig = time + 2.6; setMode('figure');
+    // the first time a figure stands up in a sitting, the book says what it is
+    if (kit.lesson && fig === kit.figure && narrator.enabled && !heard.has(kit.lesson.id)) narrate(fig, kit.lesson.id);
   },
   onNotes: () => { kit.notesDirty = true; },
   onExperiment: (key) => {
@@ -271,11 +275,13 @@ function enter(s, { quick = false } = {}) {
   }
   refreshNote(false);
   updateUI();
+  if (narrator.enabled) narrator.preload([lessons[s - 1]?.id, lessons[s]?.id]);      // this lesson's voice and the next one's
   setTimeout(prune, 400);
 }
 
 async function leave() {
   hideCard();
+  narrator.hush();
   setMode('spread');
   if (kit.figure) {
     // the figure sinks back into the paper and its lines pale to the weight of print
@@ -435,12 +441,14 @@ ui.innerHTML = `
     <button id="prev" aria-label="Previous page">‹</button>
     <div class="where" id="where" title="Contents"><small></small><b></b></div>
     <button id="next" aria-label="Next page">›</button>
+    <i class="sep"></i>
+    <button id="voice" aria-label="Narration" aria-pressed="true" title="Narration on or off (M)"><svg viewBox="0 0 24 24"><path d="M4 9.6h3.1L11.6 6v12l-4.5-3.6H4z"/><path class="w" d="M15 9.3a4 4 0 0 1 0 5.4M17.6 6.8a7.6 7.6 0 0 1 0 10.4"/><path class="x" d="M15.4 9.6l4.8 4.8M20.2 9.6l-4.8 4.8"/></svg></button>
   </div>
   <div class="pill" id="meter" title="What the book predicts you would score on a fresh question">
     <svg viewBox="0 0 32 32"><circle class="track" cx="16" cy="16" r="12"/><circle class="arc" cx="16" cy="16" r="12" stroke-dasharray="75.4" stroke-dashoffset="75.4"/></svg>
     <span></span><small>predicted</small>
   </div>
-  <div id="lens"></div>
+  <div id="said" role="status"></div>
   <div id="card"></div>`;
 document.body.classList.add('hidden-ui');
 const $ = (id) => document.getElementById(id);
@@ -465,26 +473,71 @@ function updateMeter() {
   $('meter').querySelector('span').textContent = `${Math.round(p * 100)}%`;
 }
 
+// ------------------------------------------------------------------------------------------
+// the voice: the first time a figure stands up, the book says what it is and the figure acts it out
+// ------------------------------------------------------------------------------------------
+const said = $('said');
+const heard = new Set();
+const narrator = new Narrator({
+  onCaption: (line) => { if (line) said.textContent = line; said.classList.toggle('on', !!line); },
+});
+narrator.enabled = !(params.get('voice') === '0' || params.has('check') || storage?.getItem('prayog.voice') === 'off');
+$('voice').classList.toggle('off', !narrator.enabled);
+$('voice').setAttribute('aria-pressed', String(narrator.enabled));
+$('voice').onclick = () => setVoice(!narrator.enabled);
+
+function narrate(fig, id) {
+  heard.add(id);
+  fig.narrated = true;
+  kit.acting = true;
+  narrator.play(id, {
+    // a named line has begun: the figure does what is being said, unless the reader already has hold of it
+    onCue: (name) => {
+      if (kit.figure !== fig || !fig.live || !kit.acting) return;
+      if (name === 'yours' || pointer.drag) handOver(); else fig.cue(name);
+    },
+    onEnd: () => { if (kit.figure === fig) handOver(); },
+    onBlocked: () => { fig.narrated = false; },
+  });
+}
+
+/** From here the figure is the reader's: the voice may carry on, but the book stops moving things itself. */
+function handOver() {
+  if (!kit.acting) return;
+  kit.acting = false;
+  if (kit.figure?.live) kit.figure.cue('yours');
+}
+
+function setVoice(on) {
+  narrator.setEnabled(on);
+  try { storage?.setItem('prayog.voice', on ? 'on' : 'off'); } catch { /* private window */ }
+  $('voice').classList.toggle('off', !on);
+  $('voice').setAttribute('aria-pressed', String(on));
+  sound('tick');
+  // switched back on while a figure is standing: say it again from the top
+  if (on && kit.lesson && kit.figure?.live) narrate(kit.figure, kit.lesson.id);
+}
+
 const card = $('card');
-const lens = $('lens');
 let cardTimer = 0;
-function showCard(c, x, y, glass = true) {
-  lens.style.transform = `translate(${x - 70}px, ${y - 70}px)`;
-  lens.classList.toggle('on', glass);
+function showCard(c, x, y) {
   card.innerHTML = `${c.k ? `<div class="k">${c.k}</div>` : ''}${c.big ? `<div class="big">${c.big}</div>` : ''}<div>${c.html || ''}</div>`;
-  const w = Math.min(430, innerWidth * 0.46);
-  card.style.left = `${clamp(x + 22, 12, innerWidth - w - 24)}px`;
-  // above the pointer when there is room, otherwise below it
-  const h = card.offsetHeight;
-  let top = y - h - 22;
-  if (top < 10) top = Math.min(innerHeight - h - 90, y + 30);
+  const w = Math.min(430, innerWidth * 0.46), h = card.offsetHeight;
+  let left = x + 22, top = y - h - 22;
+  if (glass) {
+    // beside the reading glass, never under it
+    const R = pipe.lens.r + 18;
+    left = x + R + w < innerWidth - 12 ? x + R : x - R - w;
+    top = y - h / 2;
+  } else if (top < 10) top = y + 30;         // above the pointer when there is room, otherwise below it
+  card.style.left = `${clamp(left, 12, innerWidth - w - 24)}px`;
   card.style.bottom = 'auto';
-  card.style.top = `${Math.max(10, top)}px`;
+  card.style.top = `${clamp(top, 10, Math.max(10, innerHeight - h - 90))}px`;
   card.classList.add('on');
 }
-function hideCard() { card.classList.remove('on'); lens.classList.remove('on'); clearTimeout(cardTimer); cardTimer = 0; }
+function hideCard() { card.classList.remove('on'); clearTimeout(cardTimer); cardTimer = 0; }
 function flashCard(c) {
-  showCard(c, pointer.x, pointer.y, false);
+  showCard(c, pointer.x, pointer.y);
   clearTimeout(cardTimer);
   cardTimer = setTimeout(hideCard, 2800);
 }
@@ -542,18 +595,20 @@ function dragPoint(entry, at, out) {
 function hover() {
   const f = pickFigure();
   if (f) {
-    pointer.zone = 'figure'; pointer.region = null;
+    pointer.zone = 'figure'; pointer.region = null; glass = false;
     canvas.style.cursor = f.entry.kind === 'drag' ? 'grab' : 'pointer';
     hideCard();
     return;
   }
   const p = pickPage();
-  if (!p) { pointer.zone = 'desk'; pointer.region = null; canvas.style.cursor = 'default'; hideCard(); return; }
+  if (!p) { pointer.zone = 'desk'; pointer.region = null; glass = false; canvas.style.cursor = 'default'; hideCard(); return; }
   pointer.zone = p.side === 'R' && p.py < FIG_TEXT_Y - 40 && kit.figure ? 'figure' : 'page';
   pointer.region = p.region;
+  glass = pointer.zone === 'page';             // over words: the reading glass comes down
   const clickable = p.region && p.region.kind !== 'read' && p.region.kind !== 'none';
   canvas.style.cursor = clickable ? 'pointer' : 'default';
-  if (p.region?.card && mode !== 'figure') showCard(p.region.card, pointer.x, pointer.y); else if (!cardTimer) hideCard();
+  // the glass does the reading; a card appears only where it has something to add to the page
+  if (p.region?.card?.more && mode !== 'figure') showCard(p.region.card, pointer.x, pointer.y); else if (!cardTimer) hideCard();
 }
 
 canvas.addEventListener('pointermove', (e) => {
@@ -574,6 +629,7 @@ canvas.addEventListener('pointermove', (e) => {
 
 canvas.addEventListener('pointerdown', (e) => {
   unlock();
+  narrator.unblock();
   setRay(e);
   pointer.down = true; pointer.moved = 0;
   if (busy) return;
@@ -586,6 +642,7 @@ canvas.addEventListener('pointerdown', (e) => {
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic or already released */ }
     canvas.style.cursor = f.entry.kind === 'drag' ? 'grabbing' : 'pointer';
     hideCard();
+    handOver();
     setMode('figure');
   }
 });
@@ -611,7 +668,7 @@ canvas.addEventListener('pointerup', (e) => {
   else setMode('spread');
 });
 
-canvas.addEventListener('pointerleave', () => { pointer.zone = 'desk'; hideCard(); });
+canvas.addEventListener('pointerleave', () => { pointer.zone = 'desk'; glass = false; hideCard(); });
 
 addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight' || e.key === 'PageDown') nudge(1);
@@ -619,6 +676,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'Home') goTo(0);
   else if (e.key === 'End') goTo(QUIZ);
   else if (e.key === 'Escape') { holdFig = 0; setMode('spread'); }
+  else if (e.key === 'm' || e.key === 'M') setVoice(!narrator.enabled);
   else if (e.key === ' ' || e.key === 'Enter') { if (kit.figure?.live) kit.figure.primary?.(); e.preventDefault(); }
 });
 
@@ -643,8 +701,10 @@ function attention(dt) {
   const on = pointer.zone === 'figure' || !!pointer.drag;
   dwellIn = on ? dwellIn + dt : 0;
   dwellOut = on ? 0 : dwellOut + dt;
+  // while the voice is describing the figure the camera stays on it, unless the reader goes to the text
+  const listening = narrator.playing && pointer.zone !== 'page';
   if (mode !== 'figure' && dwellIn > 0.22 && kit.figure?.live) setMode('figure');
-  else if (mode === 'figure' && dwellOut > 0.55 && time > holdFig) setMode(pointer.zone === 'page' ? 'spread' : 'spread');
+  else if (mode === 'figure' && dwellOut > 0.55 && time > holdFig && !listening) setMode('spread');
   else if (mode === 'figure' && kit.figure?.wide !== kit._wide) { kit._wide = kit.figure?.wide; setMode('figure'); }
 }
 
@@ -657,6 +717,7 @@ async function intro() {
   sound('click');
   // an old bulb never just switches on
   await tween(0.5, (k, raw) => stage.setLamp(raw < 0.22 ? raw * 3.2 : raw < 0.36 ? 0.3 : k), ease.out);
+  narrator.play('intro');
   rig.go(POSE.closed, 1.5);
   await wait(1.25);
   sound('cover');
@@ -672,6 +733,7 @@ async function intro() {
 function begin(fresh) {
   if (fresh) { tutor.reset(); readFlags(); }
   unlock();
+  if (narrator.enabled) narrator.prime();
   intro();
 }
 
@@ -683,6 +745,7 @@ async function boot() {
   makePrints();
   warmWidgets();
   inkU.uPen.value = 1; inkU.uFill.value = 1;
+  if (narrator.enabled) narrator.preload(['intro', lessons[0].id]);
   const start = params.has('s') ? clamp(Number(params.get('s')) || 0, 0, N - 1) : params.has('check') ? 1 : null;
   cur = start ?? 0;
   book.setSpread(cur);
@@ -737,7 +800,11 @@ function advance(dt) {
     }
   }
   attention(dt);
+  narrator.tick(dt);
   rig.update(dt);
+  const L = pipe.lens;
+  L.show = glass && !busy && !pointer.drag;
+  if (L.show) { L.x = pointer.x; L.y = pointer.y; }
   pipe.render(scene, rig.camera, time, dt);
 }
 let manual = false;
@@ -766,4 +833,4 @@ function snap(w, h) {
 }
 
 // handy while building and for the demo
-window.__prayog = { scene, book, rig, stage, pipe, tutor, goTo, POSE, run, setMode, pointer, canvas, THREE, snap, regions: (side) => cache.get(side + cur)?.regions, st, get kit() { return kit; }, get cur() { return cur; } };
+window.__prayog = { scene, book, rig, stage, pipe, tutor, narrator, goTo, POSE, run, setMode, pointer, canvas, THREE, snap, regions: (side) => cache.get(side + cur)?.regions, st, get kit() { return kit; }, get cur() { return cur; } };

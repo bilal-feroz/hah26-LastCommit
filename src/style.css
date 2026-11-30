@@ -34,7 +34,6 @@ body { font-family: var(--serif); -webkit-font-smoothing: antialiased; }
   transition: opacity 0.6s ease, transform 0.6s ease;
 }
 .hidden-ui .pill, .hidden-ui #card { opacity: 0; transform: translateY(8px); pointer-events: none; }
-.hidden-ui #lens { opacity: 0; }
 
 #capsule { left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 6px 8px; gap: 4px; }
 .hidden-ui #capsule { transform: translate(-50%, 8px); }
@@ -48,6 +47,12 @@ body { font-family: var(--serif); -webkit-font-smoothing: antialiased; }
 #capsule .where { min-width: 250px; text-align: center; padding: 0 8px; cursor: pointer; }
 #capsule .where small { display: block; font: 600 9.5px/1 var(--serif); letter-spacing: 0.24em; text-transform: uppercase; color: var(--accent); margin-bottom: 5px; }
 #capsule .where b { font: 600 15px/1 var(--serif); }
+#capsule .sep { width: 1px; height: 20px; margin: 0 3px; background: rgba(28, 36, 51, 0.16); }
+#voice svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#voice .x { display: none; }
+#voice.off { opacity: 0.5; }
+#voice.off .w { display: none; }
+#voice.off .x { display: inline; }
 
 #meter { right: 18px; top: 16px; cursor: pointer; padding: 8px 14px 8px 10px; }
 #meter svg { width: 26px; height: 26px; transform: rotate(-90deg); }
@@ -67,14 +72,16 @@ body { font-family: var(--serif); -webkit-font-smoothing: antialiased; }
 }
 #card.on { opacity: 1; transform: none; }
 
-/* the reading glass that follows the pointer over text */
-#lens {
-  position: absolute; left: 0; top: 0; width: 140px; height: 140px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.1) 62%, rgba(255, 255, 255, 0.03) 100%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.45), 0 6px 18px rgba(0, 0, 0, 0.12);
-  opacity: 0; transition: opacity 0.18s ease; pointer-events: none !important;
+/* what the voice is saying, set over the desk above the book: for a loud room, and for anyone who cannot hear it */
+#said {
+  position: absolute; left: 50%; top: max(18px, env(safe-area-inset-top));
+  width: max-content; max-width: min(860px, calc(100vw - 400px)); transform: translate(-50%, -6px);
+  text-align: center; text-wrap: balance; color: #f6ecd2;
+  font: italic 500 clamp(16px, 1.6vw, 22px)/1.3 var(--serif);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95), 0 0 16px rgba(0, 0, 0, 0.8), 0 0 34px rgba(0, 0, 0, 0.55);
+  opacity: 0; transition: opacity 0.3s ease, transform 0.3s ease; pointer-events: none !important;
 }
-#lens.on { opacity: 1; }
+#said.on { opacity: 1; transform: translate(-50%, 0); }
 #card .k { font: 600 10px/1 var(--serif); letter-spacing: 0.24em; text-transform: uppercase; color: var(--accent); margin-bottom: 7px; }
 #card .big { font: italic 500 30px/1.15 var(--serif); margin-bottom: 6px; }
 #card i { font-style: italic; }
@@ -82,6 +89,7 @@ body { font-family: var(--serif); -webkit-font-smoothing: antialiased; }
 
 @media (max-width: 720px) {
   #capsule .where { min-width: 150px; }
+  #said { max-width: calc(100vw - 150px); }
   #meter small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
