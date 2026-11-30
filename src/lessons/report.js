@@ -21,7 +21,8 @@ export class ReportFigure extends Figure {
       const g = box(W, 1, W); g.translate(0, 0.5, 0);
       const bar = this.ink(g, { at: [x, 0.034, 0], scale: [1, 0.02, 1] });
       const capM = new THREE.Color();
-      const cap = this.glow(box(W * 0.74, 0.006, W * 0.74), 0xffffff, 1, { at: [x, 0.06, 0] });
+      const cap = this.glow(box(W * 0.8, 0.012, W * 0.8), 0xffffff, 1, { at: [x, 0.06, 0] });
+      cap.visible = false;
       const pct = this.text('0%', [x, 0.12, 0], { h: 0.062, weight: 700 });
       this.callout(i + 1, [x, 0.036, 0.06], [-0.02, 0.0, 0.2]);
       this.text(`${s.cls} · ${s.chapter}`, [x, 0.036, 0.19], { h: 0.034, family: SERIF, weight: 600, color: '#5a6170' });
@@ -36,21 +37,22 @@ export class ReportFigure extends Figure {
 
   sync() {
     const skills = this.env.report().skills;
-    skills.forEach((s, i) => { this.bars[i].target = s.evidence ? s.mastery : 0.02; this.bars[i].read = !!s.evidence; });
+    skills.forEach((s, i) => { this.bars[i].target = s.evidence ? s.mastery : 0.05; this.bars[i].read = !!s.evidence; });
   }
 
   update(dt) {
     for (const b of this.bars) {
       b.h = damp(b.h, 0.012 + MAXH * b.target, 4, dt);
       b.bar.scale.y = b.h;
-      b.cap.position.y = 0.034 + b.h + 0.006;
+      b.cap.position.y = 0.034 + b.h + 0.007;
+      b.cap.visible = b.read;
       b.pct.position.y = 0.034 + b.h + 0.065;
       const p = Math.round((b.h - 0.012) / MAXH * 100);
       if (p !== b.shown) { b.shown = p; b.pct.set(b.read ? `${p}%` : '?'); }
       // red while shaky, gold on the fence, green once the idea is home
       const t = b.target;
       const c = t < 0.5 ? b.col.setRGB(lerp(0.91, 1.0, t * 2), lerp(0.14, 0.81, t * 2), lerp(0.23, 0.1, t * 2)) : b.col.setRGB(lerp(1.0, 0.15, (t - 0.5) * 2), lerp(0.81, 0.78, (t - 0.5) * 2), lerp(0.1, 0.35, (t - 0.5) * 2));
-      b.cap.material.color.copy(c).multiplyScalar(b.read ? 3.4 : 0.6);
+      b.cap.material.color.copy(c).multiplyScalar(2.6);
     }
   }
 }
