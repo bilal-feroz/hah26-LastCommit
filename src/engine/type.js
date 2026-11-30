@@ -146,6 +146,32 @@ export function hand(g, text, x, y, { size = 40, color = PENCIL, weight = 500, a
 // hand-drawn marks
 // ---------------------------------------------------------------------------------------------
 /** A pen line that is not quite straight. */
+let measurer = null;
+/** How wide a piece of handwriting is. */
+export function handWidth(text, { size = 40, weight = 500 } = {}) {
+  measurer ||= document.createElement('canvas').getContext('2d');
+  measurer.font = font(size, { family: HAND, weight });
+  return measurer.measureText(text).width;
+}
+
+/**
+ * Break a sentence into lines of handwriting no wider than maxW. `first` is how much narrower the
+ * first line is (it may open with a word in another colour). At most `max` lines: the rest is dropped
+ * at a word, with an ellipsis.
+ */
+export function handLines(text, maxW, { size = 40, weight = 500, first = 0, max = 99 } = {}) {
+  const out = [];
+  let line = '';
+  for (const word of String(text).split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${word}` : word;
+    const room = maxW - (out.length === 0 ? first : 0);
+    if (line && handWidth(next, { size, weight }) > room) { out.push(line); line = word; } else line = next;
+  }
+  if (line) out.push(line);
+  if (out.length > max) { out.length = max; out[max - 1] = out[max - 1].replace(/[\s,;:.]+\S*$/, '') + ' …'; }
+  return out;
+}
+
 export function wobblyLine(g, x0, y0, x1, y1, { seed = 1, width = 2, color = INK, jitter = 1.4 } = {}) {
   const rnd = mulberry32(seed);
   const n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 26));

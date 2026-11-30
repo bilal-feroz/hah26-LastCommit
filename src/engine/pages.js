@@ -16,6 +16,7 @@ const LX0 = 304, LX1 = 1372, LW = LX1 - LX0;
 // right page: the figure owns the top; text sits under it
 const RX0 = 178, RX1 = 1404, RW = RX1 - RX0;
 export const FIG_TEXT_Y = 1206;
+export const REPLY = { size: 40, lh: 44, lines: 3 };   // the pencilled reply under a set of answers
 export const PRINT_ALPHA = 0.5;       // how dark a printed (not yet inked) drawing is
 
 function sheet() {
@@ -105,7 +106,12 @@ export function lessonLeft(lesson, predict, st, pageNo) {
   const qy = y;
   y += flow(g, predict.q, LX0, y, LW, { size: 36, weight: 650, italic: true, lh: 46 }) + 8;
   regions.push({ kind: 'read', rect: [LX0 - 10, qy, LW + 20, y - qy], card: { k: 'Predict before you touch anything', html: `<b>${toHtml(predict.q)}</b>` } });
-  y += optionList(g, predict.options, LX0, y, LW, { chosen: st.choice, correct: predict.correct, reveal: st.lifted, kind: 'option', regions });
+  // the right answer is marked the moment the reader commits; the flap keeps the longer reason
+  y += optionList(g, predict.options, LX0, y, LW, { chosen: st.choice, correct: predict.correct, reveal: st.choice !== null, kind: 'option', regions });
+
+  // three lines of pencil are kept free here: the book writes its reply to the answer on the spot
+  const reply = [LX0 - 6, y + 2, LW + 12, REPLY.lines * REPLY.lh + 12];
+  y += reply[3] - 8;
 
   // the flap, and under it the answer (the gap leaves room for the flap once it is rolled up)
   y += 46;
@@ -125,7 +131,7 @@ export function lessonLeft(lesson, predict, st, pageNo) {
 
   folio(g, pageNo, 'L');
   return {
-    canvas: c, regions, flap,
+    canvas: c, regions, flap, reply,
     notes: [48, eqY - 4, 244, flap[1] - eqY - 20],     // margin strip for pencil working
     stamp: [170, Math.min(PGH - 210, cy + ch + 138)],   // where the challenge stamp lands
   };
@@ -276,7 +282,7 @@ export function frontRight(lessons, quizPage) {
 // ---------------------------------------------------------------------------------------------
 // the closing spread: an adaptive quiz on the left, the reader's report on the right
 // ---------------------------------------------------------------------------------------------
-export function quizLeft(q, pageNo) {
+export function quizLeft(q, pageNo, printed = false) {
   const [c, g] = sheet();
   const regions = [];
   paper(g, PGW, PGH, 'L');
@@ -304,11 +310,16 @@ export function quizLeft(q, pageNo) {
   const graded = q.choice !== null;
   y += optionList(g, q.item.options, LX0, y, LW, { chosen: q.choice, correct: q.item.correct, reveal: graded, kind: graded ? 'none' : 'quizopt', regions, size: 34, row: 72, seed: 50 + q.index });
 
+  let reply = null;
   if (graded) {
     y += 26;
     const right = q.choice === q.item.correct;
-    hand(g, right ? 'yes.' : 'not quite.', LX0, y, { size: 62, color: right ? '#1f6b3a' : ACCENT, weight: 700 });
-    y += 76;
+    hand(g, right ? 'good job!' : 'not quite.', LX0, y, { size: 62, color: right ? '#1f6b3a' : ACCENT, weight: 700 });
+    y += 70;
+    // the book's own reply to this answer, in pencil (a live note while the page is open, printed once it is not)
+    reply = [LX0 - 6, y, LW + 12, REPLY.lines * REPLY.lh + 12];
+    if (printed) (q.reply || []).forEach((ln, i) => hand(g, ln.t, reply[0] + 4, reply[1] + 4 + i * REPLY.lh, { size: REPLY.size, color: ln.color, weight: ln.weight }));
+    y += reply[3] + 6;
     const wy = y;
     y += flow(g, q.item.why, LX0, y, LW, { size: 30, lh: 41, color: INK }) + 34;
     regions.push({ kind: 'read', rect: [LX0 - 10, wy, LW + 20, y - wy - 30], card: { k: 'Why', html: toHtml(q.item.why) } });
@@ -320,7 +331,7 @@ export function quizLeft(q, pageNo) {
 
   label(g, `${q.answered} answered  ·  ${q.left} left`, LX0, 1900, { size: 15, color: INK3 });
   folio(g, pageNo, 'L');
-  return { canvas: c, regions };
+  return { canvas: c, regions, reply };
 }
 
 const pct = (p) => `${Math.round(p * 100)}%`;

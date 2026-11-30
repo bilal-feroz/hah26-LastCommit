@@ -128,7 +128,9 @@ export class HandNote {
       g.save();
       if (f < 1) { g.beginPath(); g.rect(-10, y - 6, (this.canvas.width + 20) * f, o.lh + 12); g.clip(); }
       const str = typeof ln === 'string' ? ln : ln.t;
-      hand(g, str, 0, y, { size: (ln.size ?? o.size), color: ln.color ?? o.color, weight: ln.weight ?? o.weight });
+      // a line may open with a word or two in another colour ("Good job!"), then carry on in pencil
+      const x0 = ln.lead ? hand(g, ln.lead.t, 0, y, { size: ln.size ?? o.size, color: ln.lead.color ?? o.color, weight: ln.lead.weight ?? 700 }) + (ln.size ?? o.size) * 0.3 : 0;
+      hand(g, str, x0, y, { size: (ln.size ?? o.size), color: ln.color ?? o.color, weight: ln.weight ?? o.weight });
       if (ln.underline) {
         g.font = font(ln.size ?? o.size, { family: HAND, weight: ln.weight ?? o.weight });
         const w = g.measureText(str).width;
@@ -160,7 +162,8 @@ export class HandNote {
       if (this.shown[i] >= 1) continue;
       const ln = this.lines[i];
       const len = (typeof ln === 'string' ? ln : ln.t).length;
-      await tween(Math.min(0.5, 0.1 + len * 0.014), (k) => { if (i < this.shown.length) { this.shown[i] = k; this.draw(); } }, ease.linear);
+      const from = this.shown[i] || 0;          // a line that is already part written carries on from there
+      await tween(Math.min(0.5, 0.1 + len * 0.014), (k) => { if (i < this.shown.length) { this.shown[i] = from + (1 - from) * k; this.draw(); } }, ease.linear);
       if (i < this.shown.length) this.shown[i] = 1;
     }
     this.busy = false;
