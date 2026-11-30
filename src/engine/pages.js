@@ -16,6 +16,7 @@ const LX0 = 304, LX1 = 1372, LW = LX1 - LX0;
 // right page: the figure owns the top; text sits under it
 const RX0 = 178, RX1 = 1404, RW = RX1 - RX0;
 export const FIG_TEXT_Y = 1206;
+export const PRINT_ALPHA = 0.5;       // how dark a printed (not yet inked) drawing is
 
 function sheet() {
   const c = document.createElement('canvas');
@@ -149,10 +150,12 @@ export function flapFace(w, h) {
 // ---------------------------------------------------------------------------------------------
 // lesson, right page: everything around the figure
 // ---------------------------------------------------------------------------------------------
-export function lessonRight(lesson, st, pageNo) {
+export function lessonRight(lesson, st, pageNo, print = null) {
   const [c, g] = sheet();
   const regions = [];
   paper(g, PGW, PGH, 'R');
+  // the figure as it is printed in the book, before the pen wakes it up
+  if (print) { g.save(); g.globalAlpha = PRINT_ALPHA; g.drawImage(print, 0, 0, PGW, PGH); g.restore(); }
   label(g, lesson.title, PGW - 120, 104, { size: 16, color: INK3, track: 4, align: 'right' });
 
   let y = FIG_TEXT_Y;

@@ -301,8 +301,7 @@ export class Figure {
     await tween(0.32, (k) => {
       this._fade(f0 * (1 - k));
       this.setLift(l0 * (1 - k));
-      inkU.uFill.value = u0 * (1 - k);
-      inkU.uPen.value = 1.05 * (1 - smoothstep(0.3, 1, k));
+      inkU.uFill.value = u0 * (1 - k);     // the pen lines stay: what is left on the page is the printed drawing
     }, ease.in);
     this.root.visible = false;
   }
