@@ -142,8 +142,8 @@
   <div class="cols c2" style="margin-top:0.2in">
     <div>
       <div class="step"><span class="n" style="color:var(--gold)">1</span><p>Switch on the lamp. The book opens, the first figure draws itself, and a voice explains it while it performs.</p></div>
-      <div class="step"><span class="n" style="color:var(--gold)">2</span><p>Turn to <b>Faraday and Lenz</b>. Predict, wrongly, that a magnet at rest drives a steady current.</p></div>
-      <div class="step"><span class="n" style="color:var(--gold)">3</span><p>Drag the magnet through the coil. Needle, lamp and charge all respond.</p></div>
+      <div class="step"><span class="n" style="color:var(--gold)">2</span><p>Turn to <b>Faraday and Lenz</b>. Predict, wrongly, that a magnet at rest drives a steady current. The book pencils <b>“Not quite”</b> and why, on the spot.</p></div>
+      <div class="step"><span class="n" style="color:var(--gold)">3</span><p><b>Ask the book</b> “what if I push it faster?” It answers in pencil and the figure does it.</p></div>
     </div>
     <div>
       <div class="step"><span class="n" style="color:var(--gold)">4</span><p>Lift the flap. The tutor pencils in the misconception it detected and offers <b>“show me”</b>.</p></div>
@@ -151,7 +151,7 @@
       <div class="step"><span class="n" style="color:var(--gold)">6</span><p>Jump to <b>Check yourself</b>: an adaptive quiz, and a bar chart of the reader that moves with every answer.</p></div>
     </div>
   </div>
-  <div class="cols c3" style="margin-top:0.1in;gap:0.3in;padding:0 1.0in">
+  <div class="cols c3" style="margin-top:0.04in;gap:0.3in;padding:0 1.45in">
     <div class="shot"><img src="../docs/screenshots/l5.jpg" alt="" /><small style="color:rgba(239,230,210,.7)">the experiment</small></div>
     <div class="shot"><img src="../docs/screenshots/spread.jpg" alt="" /><small style="color:rgba(239,230,210,.7)">the tutor's note</small></div>
     <div class="shot"><img src="../docs/screenshots/report.jpg" alt="" /><small style="color:rgba(239,230,210,.7)">the reader's report</small></div>
@@ -162,7 +162,7 @@
 <!-- 6 -->
 <section class="slide">
   <div class="kicker">The AI / data component</div>
-  <h1 style="font-size:34pt">A probabilistic model of one reader, updated by everything they do.</h1>
+  <h1 style="font-size:32pt">A model that decides what you know. A language model that only holds the pencil.</h1>
   <div class="flow">
     <div class="card">
       <h2>Evidence</h2>
@@ -188,8 +188,8 @@
       <p><b>The report:</b> mastery, misconceptions cleared, predicted score, what to read next.</p>
     </div>
   </div>
-  <p style="margin-top:0.26in;font-size:15pt;color:var(--soft)"><b style="color:var(--ink)">Why not a chatbot?</b> The book's decisions are small and specific: which of eighteen wrong ideas, which of six experiments. This model answers exactly that, every number in it can be explained to a teacher, it needs no network or API key, and the reader's data never leaves the device.</p>
-  <div class="foot"><span>Prayog</span><span>src/tutor · pure JavaScript · no dependencies</span></div>
+  <p style="margin-top:0.2in;font-size:13.5pt;color:var(--soft)"><b style="color:var(--ink)">Where Claude comes in.</b> It writes the one-sentence reply to each answer and answers “Ask the book”, and can send the figure up to six steps to perform. It never sets a probability. <b style="color:var(--ink)">Not a free chatbot:</b> the server writes every prompt, only physics and this book are answered, and the key never leaves the server.</p>
+  <div class="foot"><span>Prayog</span><span>src/tutor on the device · server/tutor.js for Claude</span></div>
 </section>
 
 <!-- 7 -->
@@ -206,7 +206,7 @@
         <tr><td>Global base rate</td><td>0.500</td><td>0.247</td></tr>
         <tr><td style="color:var(--soft)">Ceiling: true hidden state</td><td style="color:var(--soft)">0.848</td><td style="color:var(--soft)">0.141</td></tr>
       </table>
-      <p style="font-size:13pt;color:var(--soft);margin-top:0.16in">Plus 25 unit tests of the tutor, and a physics self-check built into the book: <b style="color:var(--ink)">22 of 22</b> simulation results agree with their formulas (open <b style="color:var(--ink)">?check=1</b>).</p>
+      <p style="font-size:13pt;color:var(--soft);margin-top:0.16in">Plus 39 unit tests (the learner model, and the AI tutor's limits), and a physics self-check built into the book: <b style="color:var(--ink)">22 of 22</b> simulation results agree with their formulas (open <b style="color:var(--ink)">?check=1</b>).</p>
     </div>
     <div>
       <table>
@@ -227,22 +227,22 @@
 <!-- 8 -->
 <section class="slide">
   <div class="kicker">Technical execution</div>
-  <h1 style="font-size:34pt">One WebGL scene. No models. No servers.</h1>
+  <h1 style="font-size:34pt">One WebGL scene. No models. One small server.</h1>
   <div class="cols" style="grid-template-columns: 1fr 5.3in; gap:0.5in; align-items:start">
     <ul>
       <li style="font-size:14pt;margin-bottom:0.07in"><b>The whole book is 3D.</b> Page text is typeset onto canvases by our own typesetter (fractions, roots, pencil marks), so the camera can go anywhere.</li>
       <li style="font-size:14pt;margin-bottom:0.07in"><b>Ink and hatching are shaders.</b> Figure solids render into a G-buffer; the compositor inks the edges it finds with a hand's wobble, and hatching follows the lamp's real shadow map.</li>
       <li style="font-size:14pt;margin-bottom:0.07in"><b>Drawn, then lifted.</b> Each figure starts sheared flat to match the reading camera, is revealed by a per-vertex pen time, then stands up.</li>
       <li style="font-size:14pt;margin-bottom:0.07in"><b>A voice the figures obey.</b> Recorded narration with timed cues: the magnet goes in on “push the magnet in”.</li>
-      <li style="font-size:14pt;margin-bottom:0.07in"><b>A real reading glass.</b> Hover any text and that patch of the scene is rendered again at twice the size.</li>
+      <li style="font-size:14pt;margin-bottom:0.07in"><b>A real reading glass, a free camera.</b> Right-click and the patch under the glass is rendered again at twice the size; scroll and drag to go anywhere.</li>
       <li style="font-size:14pt;margin-bottom:0.07in"><b>One file per lesson.</b> Text, apparatus and physics together; the engine does the rest.</li>
     </ul>
     <div>
       <div class="shot"><img src="../docs/screenshots/l6.jpg" alt="" /><small>Outlines, hatching, shadows, rays and glow, all computed every frame.</small></div>
-      <p style="margin-top:0.2in"><span class="tag">three.js</span><span class="tag">Vite</span><span class="tag">WebGL 2</span><span class="tag">WebAudio</span><span class="tag">ElevenLabs voice</span></p>
+      <p style="margin-top:0.2in"><span class="tag">three.js</span><span class="tag">Vite</span><span class="tag">WebGL 2</span><span class="tag">WebAudio</span><span class="tag">Claude API</span><span class="tag">ElevenLabs voice</span></p>
     </div>
   </div>
-  <div class="foot"><span>Prayog</span><span>All code written during the event · libraries and the narration voice credited in the README</span></div>
+  <div class="foot"><span>Prayog</span><span>All code written during the event · libraries, Claude and the voice credited in the README</span></div>
 </section>
 
 <!-- 9 -->
