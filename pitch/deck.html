@@ -132,7 +132,7 @@
     <div class="shot"><img src="../docs/screenshots/l5.jpg" alt="" /><small><b>XII · Ch 6</b> Faraday and Lenz</small></div>
     <div class="shot"><img src="../docs/screenshots/l6.jpg" alt="" /><small><b>XII · Ch 9</b> The convex lens</small></div>
   </div>
-  <div class="foot"><span>Prayog</span><span>Every figure is drawn, lit and simulated in code: no images, no models, no audio files</span></div>
+  <div class="foot"><span>Prayog</span><span>Every figure is drawn, lit and simulated in code: no images, no 3D models</span></div>
 </section>
 
 <!-- 5 -->
@@ -141,7 +141,7 @@
   <h1>Watch the book change its mind about you.</h1>
   <div class="cols c2" style="margin-top:0.2in">
     <div>
-      <div class="step"><span class="n" style="color:var(--gold)">1</span><p>Switch on the lamp. The book opens and the first figure draws itself.</p></div>
+      <div class="step"><span class="n" style="color:var(--gold)">1</span><p>Switch on the lamp. The book opens, the first figure draws itself, and a voice explains it while it performs.</p></div>
       <div class="step"><span class="n" style="color:var(--gold)">2</span><p>Turn to <b>Faraday and Lenz</b>. Predict, wrongly, that a magnet at rest drives a steady current.</p></div>
       <div class="step"><span class="n" style="color:var(--gold)">3</span><p>Drag the magnet through the coil. Needle, lamp and charge all respond.</p></div>
     </div>
@@ -227,21 +227,22 @@
 <!-- 8 -->
 <section class="slide">
   <div class="kicker">Technical execution</div>
-  <h1 style="font-size:34pt">One WebGL scene. Zero assets. Zero servers.</h1>
+  <h1 style="font-size:34pt">One WebGL scene. No models. No servers.</h1>
   <div class="cols" style="grid-template-columns: 1fr 5.3in; gap:0.5in; align-items:start">
     <ul>
-      <li style="font-size:15pt"><b>The whole book is 3D.</b> Page text is typeset onto canvases by our own typesetter (fractions, roots, pencil marks), so the camera can go anywhere.</li>
-      <li style="font-size:15pt"><b>Ink is a post-process.</b> Figure solids render into a G-buffer; the compositor finds edges in depth and normals and inks them with a hand's wobble.</li>
-      <li style="font-size:15pt"><b>Hatching is a shader.</b> Stroke width follows a drawing light and the lamp's real shadow map.</li>
-      <li style="font-size:15pt"><b>Drawn, then lifted.</b> Each figure starts sheared flat to match the reading camera, is revealed by a per-vertex pen time, then stands up.</li>
-      <li style="font-size:15pt"><b>One file per lesson.</b> Text, apparatus and physics together; the engine does the rest.</li>
+      <li style="font-size:14pt;margin-bottom:0.07in"><b>The whole book is 3D.</b> Page text is typeset onto canvases by our own typesetter (fractions, roots, pencil marks), so the camera can go anywhere.</li>
+      <li style="font-size:14pt;margin-bottom:0.07in"><b>Ink and hatching are shaders.</b> Figure solids render into a G-buffer; the compositor inks the edges it finds with a hand's wobble, and hatching follows the lamp's real shadow map.</li>
+      <li style="font-size:14pt;margin-bottom:0.07in"><b>Drawn, then lifted.</b> Each figure starts sheared flat to match the reading camera, is revealed by a per-vertex pen time, then stands up.</li>
+      <li style="font-size:14pt;margin-bottom:0.07in"><b>A voice the figures obey.</b> Recorded narration with timed cues: the magnet goes in on “push the magnet in”.</li>
+      <li style="font-size:14pt;margin-bottom:0.07in"><b>A real reading glass.</b> Hover any text and that patch of the scene is rendered again at twice the size.</li>
+      <li style="font-size:14pt;margin-bottom:0.07in"><b>One file per lesson.</b> Text, apparatus and physics together; the engine does the rest.</li>
     </ul>
     <div>
       <div class="shot"><img src="../docs/screenshots/l6.jpg" alt="" /><small>Outlines, hatching, shadows, rays and glow, all computed every frame.</small></div>
-      <p style="margin-top:0.2in"><span class="tag">three.js</span><span class="tag">Vite</span><span class="tag">WebGL 2</span><span class="tag">WebAudio</span></p>
+      <p style="margin-top:0.2in"><span class="tag">three.js</span><span class="tag">Vite</span><span class="tag">WebGL 2</span><span class="tag">WebAudio</span><span class="tag">ElevenLabs voice</span></p>
     </div>
   </div>
-  <div class="foot"><span>Prayog</span><span>All code written during the event · open-source libraries credited in the README</span></div>
+  <div class="foot"><span>Prayog</span><span>All code written during the event · libraries and the narration voice credited in the README</span></div>
 </section>
 
 <!-- 9 -->
