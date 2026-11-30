@@ -100,6 +100,7 @@ export class Arrow {
     this.shaft = new THREE.Mesh(shaftGeo, m);
     this.tip = new THREE.Mesh(new THREE.ConeGeometry(width * 2.6, head, 14), m);
     this.group.add(this.shaft, this.tip);
+    this.group.visible = false;     // nothing to show until it has been given a vector
     fig.energy.add(this.group);
     this._up = V(0, 1, 0); this._d = V(0, 0, 0);
   }
