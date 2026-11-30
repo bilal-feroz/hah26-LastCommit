@@ -19,6 +19,7 @@ const SPEEDS = [3, 4, 5];
 const CUP = 1.2;               // metres from the launcher
 const SLOW = 1 / 3;
 const STROBE = 0.05;           // seconds between ink dots
+const BALL = 0.022;            // ball radius
 
 class ProjectileFigure extends Figure {
   build() {
@@ -31,74 +32,74 @@ class ProjectileFigure extends Figure {
     this.last = null;
 
     plate(this, 1.26, 0.62);
-    this.ink(box(TRAY_END + 0.42, TOP - PLATE, 0.17), { at: [(TRAY_END - 0.42) / 2, (TOP + PLATE) / 2, 0] });
+    this.ink(box(TRAY_END + 0.42, TOP - PLATE, 0.22), { at: [(TRAY_END - 0.42) / 2, (TOP + PLATE) / 2, 0] });
 
     // launcher: two cheeks carrying a barrel that pivots at tray height
-    for (const z of [-0.036, 0.036]) this.ink(rbox(0.085, TOP - PLATE + 0.045, 0.014, 0.004), { at: [X0, PLATE + (TOP - PLATE + 0.045) / 2, z] });
+    for (const z of [-0.05, 0.05]) this.ink(rbox(0.11, TOP - PLATE + 0.06, 0.02, 0.005), { at: [X0, PLATE + (TOP - PLATE + 0.06) / 2, z] });
     this.barrel = new THREE.Group();
     this.barrel.position.set(X0, TOP, 0);
     this.parts.add(this.barrel);
-    const tubeGeo = cyl(0.0215, 0.16, 24);
-    tubeGeo.rotateZ(-Math.PI / 2); tubeGeo.translate(0.045, 0, 0);
+    const tubeGeo = cyl(0.031, 0.21, 28);
+    tubeGeo.rotateZ(-Math.PI / 2); tubeGeo.translate(0.062, 0, 0);
     this.tube = this.ink(tubeGeo, { parent: this.barrel });
-    const collar = cyl(0.026, 0.02, 24); collar.rotateZ(-Math.PI / 2); collar.translate(0.118, 0, 0);
+    const collar = cyl(0.037, 0.026, 28); collar.rotateZ(-Math.PI / 2); collar.translate(0.156, 0, 0);
     this.ink(collar, { parent: this.barrel });
-    const rod = cyl(0.006, 0.07, 10); rod.rotateZ(-Math.PI / 2); rod.translate(-0.065, 0, 0);
+    const rod = cyl(0.008, 0.08, 10); rod.rotateZ(-Math.PI / 2); rod.translate(-0.08, 0, 0);
     this.ink(rod, { parent: this.barrel });
-    this.knob = this.ink(ball(0.017, 18), { parent: this.barrel, at: [-0.105, 0, 0] });
+    this.knob = this.ink(ball(0.024, 20), { parent: this.barrel, at: [-0.125, 0, 0] });
 
     // protractor: a quarter disc standing behind the barrel
-    const pro = new THREE.CylinderGeometry(0.2, 0.2, 0.006, 40, 1, false, Math.PI / 2, Math.PI / 2);
+    const pro = new THREE.CylinderGeometry(0.26, 0.26, 0.008, 48, 1, false, Math.PI / 2, Math.PI / 2);
     pro.rotateX(Math.PI / 2);
-    this.ink(pro, { at: [X0, TOP, -0.052], cast: false });
+    this.ink(pro, { at: [X0, TOP, -0.072], cast: false });
     for (let a = 0; a <= 90; a += 5) {
-      const big = a % 15 === 0, r0 = big ? 0.165 : 0.182, c = Math.cos(rad(a)), s = Math.sin(rad(a));
-      this.line([V(X0 + c * r0, TOP + s * r0, -0.048), V(X0 + c * 0.198, TOP + s * 0.198, -0.048)], { width: big ? 1.5 : 1, opacity: 0.8 });
+      const big = a % 15 === 0, r0 = big ? 0.215 : 0.236, c = Math.cos(rad(a)), s = Math.sin(rad(a));
+      this.line([V(X0 + c * r0, TOP + s * r0, -0.067), V(X0 + c * 0.257, TOP + s * 0.257, -0.067)], { width: big ? 1.6 : 1, opacity: 0.85 });
     }
-    for (const a of [30, 45, 60]) this.text(`${a}°`, [X0 + Math.cos(rad(a)) * 0.238, TOP + Math.sin(rad(a)) * 0.238, -0.048], { h: 0.04, family: SERIF, weight: 500, color: '#1c2433' });
+    for (const a of [30, 45, 60]) this.text(`${a}°`, [X0 + Math.cos(rad(a)) * 0.3, TOP + Math.sin(rad(a)) * 0.3, -0.067], { h: 0.046, family: SERIF, weight: 600, color: '#1c2433' });
 
     // the cup, sunk into the tray 1.2 m down range
     this.cupX = X0 + CUP * S;
-    this.ink(lathe([[0.03, 0], [0.04, 0], [0.04, 0.026], [0.033, 0.026], [0.033, 0.008], [0, 0.008]], 28), { at: [this.cupX, TOP, 0] });
-    this.cupGlow = this.glow(new THREE.CylinderGeometry(0.031, 0.031, 0.004, 24), COLORS.gold, 3.2, { at: [this.cupX, TOP + 0.012, 0] });
+    this.ink(lathe([[0.04, 0], [0.054, 0], [0.054, 0.034], [0.044, 0.034], [0.044, 0.01], [0, 0.01]], 32), { at: [this.cupX, TOP, 0] });
+    this.cupGlow = this.glow(new THREE.CylinderGeometry(0.042, 0.042, 0.004, 28), COLORS.gold, 3.2, { at: [this.cupX, TOP + 0.014, 0] });
     this.cupGlow.visible = false;
 
     // metre scale along the front of the tray
     for (let d = 0; d <= 25; d++) {
       const x = X0 + d * 0.1 * S, big = d % 5 === 0;
       if (x > TRAY_END) break;
-      this.line([V(x, TOP + 0.001, 0.084), V(x, TOP + 0.001, 0.084 - (big ? 0.03 : 0.015))], { width: big ? 1.4 : 1, opacity: 0.8 });
-      if (big && d > 0) decal(this, wordCanvas(`${(d / 10).toFixed(1)}`, { family: SERIF, weight: 600, size: 72 }), 0.07, 0.036, { at: [x, PLATE + 0.001, 0.125] });
+      this.line([V(x, TOP + 0.001, 0.109), V(x, TOP + 0.001, 0.109 - (big ? 0.034 : 0.017))], { width: big ? 1.4 : 1, opacity: 0.8 });
+      if (big && d > 0) decal(this, wordCanvas(`${(d / 10).toFixed(1)}`, { family: SERIF, weight: 600, size: 72 }), 0.085, 0.044, { at: [x, PLATE + 0.001, 0.155] });
     }
-    decal(this, wordCanvas('metres', { family: SERIF, weight: 500, italic: true, size: 64 }), 0.11, 0.034, { at: [TRAY_END - 0.05, PLATE + 0.001, 0.18] });
+    decal(this, wordCanvas('metres', { family: SERIF, weight: 500, italic: true, size: 64 }), 0.14, 0.043, { at: [TRAY_END - 0.06, PLATE + 0.001, 0.215] });
 
     // the ball, its trail, its two velocity components, and the strobe dots
-    this.ball = this.ink(ball(0.0165, 20), { at: [0, 0, 0] });
+    this.ball = this.ink(ball(BALL, 22), { at: [0, 0, 0] });
     this.path = this.trail(90, { color: COLORS.kinetic, glow: 2.6, width: 3 });
     this.vx = new Arrow(this, COLORS.kinetic, { width: 0.005, head: 0.022 });
     this.vy = new Arrow(this, COLORS.warm, { width: 0.005, head: 0.022 });
-    this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0068, 8, 6), new THREE.MeshBasicMaterial({ color: 0x1c2433, transparent: true, opacity: 0 }), 64);
+    this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0085, 10, 8), new THREE.MeshBasicMaterial({ color: 0x1c2433, transparent: true, opacity: 0 }), 64);
     this.dots.count = 0; this.dots.frustumCulled = false;
     this.overlay.add(this.dots);
     this.fades.push({ mat: this.dots.material, base: 0.85 });
-    this.angleText = this.text('45°', [X0 + 0.02, TOP + 0.3, 0.03], { h: 0.085, weight: 700 });
+    this.angleText = this.text('45°', [X0 - 0.05, TOP + 0.33, 0.03], { h: 0.1, weight: 700 });
     this.inText = this.text('in!', [this.cupX, TOP + 0.13, 0], { h: 0.1, weight: 700, color: '#a23b2a', opacity: 0 });
     this.inFade = this.fades[this.fades.length - 1];
 
-    this.callout(1, [X0 + 0.02, TOP + 0.03, 0.03], [-0.1, 0.16, 0.12]);
-    this.callout(2, [X0 + 0.15, TOP + 0.12, -0.048], [0.17, 0.16, -0.04]);
-    this.callout(3, [this.cupX, TOP + 0.03, 0.02], [0.1, 0.15, 0.1]);
-    this.callout(4, [X0 + 2.0 * S, TOP, 0.08], [0.09, 0.1, 0.13]);
+    this.callout(1, [X0 - 0.02, TOP + 0.02, 0.06], [-0.07, 0.12, 0.2]);
+    this.callout(2, [X0 + 0.2, TOP + 0.13, -0.067], [0.2, 0.2, -0.04]);
+    this.callout(3, [this.cupX, TOP + 0.036, 0.04], [0.12, 0.16, 0.1]);
+    this.callout(4, [X0 + 2.0 * S, TOP, 0.1], [0.1, 0.1, 0.15]);
 
     // touch: drag the barrel to aim, tap the launcher to fire
-    const grip = this.handle(this.barrel, 0.075, [0.09, 0, 0]);
+    const grip = this.handle(this.barrel, 0.09, [0.12, 0, 0]);
     this.drag(grip, {
-      plane: 'xy', hint: 0.085,
+      plane: 'xy', hint: 0.1,
       onMove: (p) => { this.setAngle(Math.atan2(p.y - TOP, p.x - X0)); },
       onTap: () => this.fire(),
     });
-    const trig = this.handle(this.barrel, 0.05, [-0.09, 0, 0]);
-    this.tap(trig, () => this.fire(), { hint: 0.045, hintOn: this.knob });
+    const trig = this.handle(this.barrel, 0.06, [-0.11, 0, 0]);
+    this.tap(trig, () => this.fire(), { hint: 0.05, hintOn: this.knob });
     this.setAngle(this.angle);
   }
 
@@ -115,7 +116,7 @@ class ProjectileFigure extends Figure {
   }
 
   restBall() {
-    this.ball.position.set(X0 + Math.cos(this.angle) * 0.128, TOP + Math.sin(this.angle) * 0.128, 0);
+    this.ball.position.set(X0 + Math.cos(this.angle) * 0.17, TOP + Math.sin(this.angle) * 0.17, 0);
   }
 
   setOption(id, i) { super.setOption(id, i); this.notesChanged(); }
@@ -129,7 +130,7 @@ class ProjectileFigure extends Figure {
     this.cupGlow.visible = false;
     this.inFade.base = 0; this.inFade.mat.opacity = 0;
     // recoil
-    this.knob.position.x = -0.085;
+    this.knob.position.x = -0.095;
   }
 
   onLive() {
@@ -144,7 +145,7 @@ class ProjectileFigure extends Figure {
   }
 
   update(dt) {
-    this.knob.position.x += (-0.105 - this.knob.position.x) * Math.min(1, dt * 8);
+    this.knob.position.x += (-0.125 - this.knob.position.x) * Math.min(1, dt * 8);
     const f = this.flight;
     if (!f) { this.vx.set(V(0, 0, 0), V(0, 0, 0)); this.vy.set(V(0, 0, 0), V(0, 0, 0)); return; }
     f.t += dt * SLOW;
@@ -160,7 +161,7 @@ class ProjectileFigure extends Figure {
       this.dots.instanceMatrix.needsUpdate = true;
       f.nextDot += STROBE;
     }
-    if (vyNow < 0 && y <= floor + 0.0165) { this.land(f, x, floor); return; }
+    if (vyNow < 0 && y <= floor + BALL) { this.land(f, x, floor); return; }
     if (y < -0.3) { this.flight = null; this.restBall(); return; }
     this.ball.position.set(x, y, 0);
     f.pts.push(V(x, y, 0));
@@ -175,8 +176,8 @@ class ProjectileFigure extends Figure {
     const R = (x - X0) / S;
     const level = floor === TOP;
     this.env.sound?.('land');
-    this.ball.position.set(x, floor + 0.0165, 0);
-    f.pts.push(V(x, floor + 0.0165, 0));
+    this.ball.position.set(x, floor + BALL, 0);
+    f.pts.push(V(x, floor + BALL, 0));
     // the flight becomes a dashed ink arc; only the last few stay on the page
     const ghost = this.line(f.pts.map((p) => p.clone()), { dashed: true, dash: 0.016, gap: 0.014, width: 1.2, opacity: 0.55 });
     const tag = this.text(`${Math.round(deg(f.th))}°`, [x, floor + 0.062, 0.02], { h: 0.058, weight: 600 });
@@ -190,9 +191,9 @@ class ProjectileFigure extends Figure {
     this.flight = null;
     this.notesChanged();
 
-    const inCup = level && Math.abs(R - CUP) < 0.085;
+    const inCup = level && Math.abs(R - CUP) < 0.1;
     if (inCup) {
-      this.ball.position.set(this.cupX, TOP + 0.02, 0);
+      this.ball.position.set(this.cupX, TOP + 0.026, 0);
       this.cupGlow.visible = true;
       this.inFade.base = 1; this.inFade.mat.opacity = 1;
       this.env.sound?.('chime');
