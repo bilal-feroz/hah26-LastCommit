@@ -138,7 +138,15 @@ export class Figure {
       }
       l.geometry.instanceCount = Math.max(0, m - 1);
       data.needsUpdate = true;
-      if (o.dashed && m > 1) l.computeLineDistances();
+      if (o.dashed && m > 1) {
+        // dash distances are rewritten in place: asking three to recompute them allocates a new buffer every call
+        let ds = l.geometry.attributes.instanceDistanceStart;
+        if (!ds) { l.computeLineDistances(); ds = l.geometry.attributes.instanceDistanceStart; }
+        const d = ds.data.array;
+        let acc = 0;
+        for (let i = 0; i < m - 1; i++) { d[i * 2] = acc; acc += pts[i].distanceTo(pts[i + 1]); d[i * 2 + 1] = acc; }
+        ds.data.needsUpdate = true;
+      }
     };
     return l;
   }
