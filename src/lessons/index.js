@@ -6,8 +6,9 @@ import projectile from './projectile.js';
 import induction from './induction.js';
 import orbit from './orbit.js';
 import pendulum from './pendulum.js';
+import charges from './charges.js';
 
-const content = { projectile, induction, orbit, pendulum };
+const content = { projectile, induction, orbit, pendulum, charges };
 
 export const lessons = LESSONS
   .filter((m) => content[m.id])
