@@ -399,6 +399,7 @@ ui.innerHTML = `
     <svg viewBox="0 0 32 32"><circle class="track" cx="16" cy="16" r="12"/><circle class="arc" cx="16" cy="16" r="12" stroke-dasharray="75.4" stroke-dashoffset="75.4"/></svg>
     <span></span><small>predicted</small>
   </div>
+  <div id="lens"></div>
   <div id="card"></div>`;
 document.body.classList.add('hidden-ui');
 const $ = (id) => document.getElementById(id);
@@ -424,18 +425,25 @@ function updateMeter() {
 }
 
 const card = $('card');
+const lens = $('lens');
 let cardTimer = 0;
-function showCard(c, x, y) {
+function showCard(c, x, y, glass = true) {
+  lens.style.transform = `translate(${x - 70}px, ${y - 70}px)`;
+  lens.classList.toggle('on', glass);
   card.innerHTML = `${c.k ? `<div class="k">${c.k}</div>` : ''}${c.big ? `<div class="big">${c.big}</div>` : ''}<div>${c.html || ''}</div>`;
   const w = Math.min(430, innerWidth * 0.46);
   card.style.left = `${clamp(x + 22, 12, innerWidth - w - 24)}px`;
-  card.style.top = 'auto';
-  card.style.bottom = `${clamp(innerHeight - y + 18, 80, innerHeight - 120)}px`;
+  // above the pointer when there is room, otherwise below it
+  const h = card.offsetHeight;
+  let top = y - h - 22;
+  if (top < 10) top = Math.min(innerHeight - h - 90, y + 30);
+  card.style.bottom = 'auto';
+  card.style.top = `${Math.max(10, top)}px`;
   card.classList.add('on');
 }
-function hideCard() { card.classList.remove('on'); clearTimeout(cardTimer); cardTimer = 0; }
+function hideCard() { card.classList.remove('on'); lens.classList.remove('on'); clearTimeout(cardTimer); cardTimer = 0; }
 function flashCard(c) {
-  showCard(c, pointer.x, pointer.y);
+  showCard(c, pointer.x, pointer.y, false);
   clearTimeout(cardTimer);
   cardTimer = setTimeout(hideCard, 2800);
 }
