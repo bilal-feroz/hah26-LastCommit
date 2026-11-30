@@ -1,0 +1,276 @@
+# Prayog
+
+**The physics book that performs its own experiments, and learns its reader.**
+
+Team LastCommit · Hack After Hours 2026 · Track: **EdTech / Future of Learning**
+
+Prayog (प्रयोग, "experiment") is an NCERT physics book for CBSE Class XI and XII that runs in a browser.
+It looks like a book on a desk. Turn a page and a pen draws the diagram; the diagram then lifts off
+the paper as a 3D ink model you can drag, tap and break. Before you touch it, the book asks you to
+predict what will happen. From your answers it builds a probabilistic model of what you know and
+which specific wrong ideas you hold, and it uses that model to choose what to say to you, which
+experiment to send you back to, and which question to ask next.
+
+![One spread of the book: a wrong prediction, the lifted flap, the live figure and the tutor's pencilled note](docs/screenshots/spread.jpg)
+
+Pitch deck: [pitch/Prayog-pitch.pdf](pitch/Prayog-pitch.pdf)
+
+---
+
+## 1. The problem
+
+Physics in Class XI and XII is taught from still pictures of moving things. A student sees one
+printed parabola, one printed coil, one printed ray diagram, memorises the formula beside it and
+moves on. Three things go wrong:
+
+- **The diagram cannot answer "what if?"** The interesting physics is in what changes when you
+  change something, and a printed figure shows exactly one case.
+- **Wrong ideas survive correct answers.** A student can compute a range with `R = u² sin 2θ / g`
+  and still believe a steeper shot always goes farther, or that astronauts float because there is
+  no gravity in orbit. Physics education research has shown for decades that these misconceptions
+  are specific, common and resistant to being told the right answer; in Hake's survey of about
+  6,000 students, courses built on interactive engagement produced roughly twice the conceptual
+  gain of traditional lecture courses [1].
+- **Nobody is watching the individual.** In a class of forty, a teacher cannot know that one
+  student thinks a steady magnetic field drives a current and another thinks half a lens makes
+  half an image. Simulations exist, but they sit outside the textbook, need a lab period, and
+  treat every student the same.
+
+Who is affected: CBSE students preparing for boards and entrance exams, particularly those
+without a working lab or a tutor, and the teachers who have to diagnose forty sets of private
+misunderstandings from a stack of marked answers.
+
+## 2. The solution
+
+One page, one idea, one experiment, in the order that the research says works:
+
+1. **Predict.** Each lesson opens with a question whose wrong answers are the known misconceptions.
+   The flap that hides the explanation will not lift until you commit.
+2. **Touch the drawing.** The figure on the right-hand page is a live simulation with real
+   numbers. The margin fills with pencilled working that updates as you drag.
+3. **Lift the flap.** Now read why. The tutor writes a note under the figure that names the idea
+   you seem to hold and offers to *show you*: it runs the one experiment that contradicts it.
+4. **Check yourself.** The last spread is an adaptive quiz and a report. Each question is the one
+   the model expects to learn the most from. A 3D bar chart of your mastery moves as you answer.
+
+### The six lessons
+
+| # | Class | NCERT chapter | Lesson | You can | The question it settles |
+|---|-------|---------------|--------|---------|-------------------------|
+| 1 | XI | 3 · Motion in a Plane | Projectile motion | aim and fire a spring launcher | Do 30° and 60° land in the same place? |
+| 2 | XI | 7 · Gravitation | Satellites and escape | fire Newton's cannon into orbit | Why do astronauts float? |
+| 3 | XI | 13 · Oscillations | The simple pendulum | change length, bob and gravity | Does a heavier bob swing slower? |
+| 4 | XII | 1 · Electric Charges and Fields | Coulomb's law and field lines | move and flip charges | What does doubling the distance do? |
+| 5 | XII | 6 · Electromagnetic Induction | Faraday and Lenz | push a magnet through a coil | Does a magnet at rest drive a current? |
+| 6 | XII | 9 · Ray Optics | The convex lens | slide candle, screen and a card | What does covering half the lens do? |
+
+Chapter numbers follow the current (rationalised) NCERT textbooks. All lesson text, questions and
+figures were written for this project.
+
+| | | |
+|---|---|---|
+| ![Projectile motion](docs/screenshots/l1.jpg) | ![Satellites and escape](docs/screenshots/l2.jpg) | ![The simple pendulum](docs/screenshots/l3.jpg) |
+| ![Coulomb's law and field lines](docs/screenshots/l4.jpg) | ![Faraday and Lenz](docs/screenshots/l5.jpg) | ![The convex lens](docs/screenshots/l6.jpg) |
+
+### Architecture
+
+```
+index.html
+src/
+  main.js            the book's state machine: intro, page turns, pointer, camera attention
+  engine/
+    pipeline.js      frame pipeline: lit scene -> ink G-buffer -> bloom -> composite
+    ink.js           paper-and-hatching material, glass, glow; shared "pen" and "lift" uniforms
+    stage.js         desk, banker's lamp, lights (procedural wood, no image assets)
+    book.js          boards, page blocks that trade thickness, a leaf that bends as it turns
+    type.js          canvas typesetter: text flow, equations, hand-drawn marks
+    pages.js         what is printed on every page, plus its touchable regions
+    figure.js        base class for a figure: pen-drawn entrance, lift-off, callouts, drag/tap
+    parts.js         shared parts: plate, wires, bead streams, vector arrows, dials
+    widgets.js       answer flap that rolls up, self-writing pencil notes, rubber stamp
+    camera.js        camera rig that glides between poses
+    audio.js         every sound, synthesised with WebAudio (no audio files)
+  lessons/           one file per lesson: its text, its apparatus, its physics
+  tutor/             the AI / data component (pure JS, no DOM, no network)
+    bkt.js           Bayesian Knowledge Tracing
+    misconceptions.js catalogue of 18 wrong ideas and the Bayes update on each
+    items.js         item bank: 6 predictions + 18 quiz items, every distractor tagged
+    engine.js        Tutor: observe -> beliefs -> note, next question, report
+    sim.js           simulated learners with known ground truth
+tests/               unit tests and the evaluation study
+```
+
+How the picture is made:
+
+- **Everything is one WebGL scene** (three.js). Page text is typeset onto canvases by `type.js`
+  and used as textures, so the camera can move freely and the figure shares light and shadow with
+  the paper it stands on.
+- **Ink outlines** are not geometry. Figure solids are rendered a second time into a G-buffer
+  (view normal, 1/depth, pen progress); the compositor finds discontinuities in it and inks them,
+  with a sub-pixel wobble so no line is perfectly straight.
+- **Hatching** is a procedural shader: stroke width grows with darkness, where darkness comes from
+  a fixed drawing light and the desk lamp's real shadow map.
+- **The entrance.** Each figure starts squashed flat onto the page by a shear chosen to match the
+  reading camera, so the flat drawing and the standing model coincide. A per-vertex "pen time"
+  reveals the outlines in order; then the shear relaxes and the paper fill fades in.
+- **Attention.** The camera pushes in on the figure while the pointer is on it, and eases back to
+  the spread for the text. Hovering any block of text shows it large enough for the back row.
+
+## 3. The AI / data component
+
+**What it is.** A learner model that runs in the browser and is updated by everything the reader
+does (`src/tutor/`). It has three parts.
+
+1. **Mastery: Bayesian Knowledge Tracing** [2]. One probability per chapter that the reader has
+   the idea. Every graded response is a Bayes update with slip and guess parameters, followed by
+   a learning transition; evidence comes from predictions (asked cold), quiz answers, lifting the
+   flap, running an experiment and completing a figure challenge, each with its own parameters.
+2. **Misconceptions: one belief per catalogued wrong idea** (18 of them, three per lesson). Every
+   wrong option in the item bank is tagged with the misconception it reveals. Choosing it
+   multiplies the odds of holding that idea by 0.7 / 0.15; answering correctly an item that
+   offered it multiplies the odds by 0.25 / 0.75; running its counter-experiment multiplies them
+   by 0.35.
+3. **Policy: what to do with those beliefs.**
+   - *The margin note.* If a misconception is more likely than not, the tutor names it in pencil
+     under the figure and offers the experiment that contradicts it. "Show me" makes the figure
+     perform that experiment.
+   - *The next question.* The quiz asks the unasked item with the highest expected information
+     gain about mastery, plus a bonus for items that can test an undecided misconception.
+   - *The report.* Mastery per chapter, misconceptions spotted and cleared, a predicted score on a
+     fresh question, and the lesson to read next.
+
+![The closing spread: an adaptive quiz on the left, the reader's report on the right](docs/screenshots/report.jpg)
+
+**Why this and not a chatbot.** The decisions the book has to make are small and specific: which
+of eighteen wrong ideas does this reader hold, and which of six experiments will fix it. A
+probabilistic model answers exactly that, every number in it can be explained to a teacher, it
+needs no network and no API key, and the reader's data never leaves the device (it is kept in
+`localStorage`; "start as a new reader" erases it). It is central rather than cosmetic: without it
+there is no margin note, no counter-experiment, no question order and no report.
+
+**How we tested it.**
+
+*Unit tests* (`npm test`, 25 tests): BKT updates against hand-computed values, monotonicity,
+entropy and information-gain sanity, the odds update, item-bank integrity (every wrong option
+tagged, every tag known), and end-to-end behaviour (a wrong prediction flags the right
+misconception and stages the right experiment; the counter-experiment and correct answers clear
+it; no question is ever repeated; state survives a save and reload).
+
+*Evaluation study* (`npm run eval`, deterministic, seed 7). We have no classroom data yet, so we
+test whether the model recovers a **known** ground truth: 4,000 simulated learners, each with a
+hidden state per lesson (knows it with probability 0.35; otherwise holds one of that lesson's
+misconceptions with probability 0.6), answering all 24 items with slip 0.1, and learning as they
+go. Full output is in [`docs/eval-results.json`](docs/eval-results.json).
+
+Predicting the next response before it is given (96,000 responses, 55.4% correct):
+
+| | AUC | Accuracy | Brier | Log-loss |
+|---|---|---|---|---|
+| **Tutor (BKT)** | **0.692** | **0.637** | **0.220** | **0.628** |
+| Baseline: global base rate | 0.500 | 0.554 | 0.247 | 0.687 |
+| Baseline: learner's running mean | 0.555 | 0.553 | 0.255 | 0.706 |
+| Ceiling: the simulator's true state | 0.848 | 0.811 | 0.141 | 0.445 |
+
+What the adaptive question order buys (accuracy of the mastered / not-mastered call after *k*
+quiz questions):
+
+| Quiz questions asked | Adaptive | Random | Book order |
+|---|---|---|---|
+| 0 | 0.570 | 0.570 | 0.570 |
+| 3 | **0.788** | 0.661 | 0.613 |
+| 6 | **0.833** | 0.726 | 0.658 |
+| 12 | **0.835** | 0.794 | 0.743 |
+| 18 (all) | 0.826 | 0.827 | 0.829 |
+
+The adaptive order reaches after 6 questions the accuracy that a random order needs all 18 to
+reach. Final mastery classification is 0.826 accurate against a majority-class baseline of 0.612
+(precision 0.920, recall 0.783). Expected calibration error of the next-response prediction is
+0.034.
+
+Misconception detection at belief > 0.5: recall 0.805, precision 0.311 against a base rate of
+0.131 (AUC 0.799).
+
+**What these numbers do and do not show.**
+
+- The learners are simulated. The study shows that the model recovers a known truth and what the
+  question policy is worth; it says nothing yet about real students.
+- Misconception detection is deliberately high-recall and low-precision: one tagged wrong pick is
+  enough to raise a flag, and a guessing learner hits a tagged option a third of the time. The
+  cost of a false alarm is one re-run of an experiment, which we judged cheaper than missing a
+  real misconception.
+- The prediction is slightly under-confident at the top (predicts 0.61 where 0.72 is observed),
+  because simulated misconception-holders guess worse than the model's flat one-in-three.
+- The parameters (prior 0.25, slip 0.1, the likelihood ratios, the misconception priors of 0.2 to
+  0.3) are our assumptions, not fitted values. Fitting them to real response logs is the next step.
+
+## 4. Running it
+
+Requirements: Node.js 20 or newer and a browser with WebGL 2 (any recent Chrome, Edge, Firefox or
+Safari).
+
+```bash
+npm install
+npm run dev        # then open http://localhost:5173
+```
+
+```bash
+npm run build      # static site in dist/, can be served from any folder
+npm run preview    # serve the built site locally
+npm test           # 25 unit tests for the tutor
+npm run eval       # the evaluation study above
+npm run deck       # rebuild pitch/Prayog-pitch.pdf from pitch/deck.html (needs Chrome or Edge)
+```
+
+Using the book:
+
+- **Click** to switch on the lamp. The book opens itself at Lesson 1.
+- **Turn pages** with the arrow keys, the arrows at the bottom, or by clicking a page's outer edge.
+  `Home` is the contents page, `End` is the quiz and report.
+- **Hover the figure** and the camera moves in. Drag anything ringed with a dashed circle. `Space`
+  performs the figure's main action. `Esc` steps back to the whole spread.
+- **Hover any text** to read it large. Click the left page to bring it closer.
+- Add `?s=3` to the address to open straight at spread 3 (useful mid-demo).
+
+No account, no server, no API key. Nothing is sent anywhere.
+
+## 5. Datasets, models, libraries and APIs
+
+| What | Used for | Licence / credit |
+|---|---|---|
+| [three.js](https://threejs.org) r187 | WebGL rendering, geometry, shadow maps, fat lines, rounded boxes, room environment | MIT, © three.js authors |
+| [Vite](https://vite.dev) 8 | dev server and build | MIT, © VoidZero Inc. and Vite contributors |
+| [Source Serif 4](https://github.com/adobe-fonts/source-serif) (via `@fontsource-variable/source-serif-4`) | book text | SIL Open Font License 1.1, designed by Frank Grießhammer for Adobe |
+| [Caveat](https://github.com/googlefonts/caveat) (via `@fontsource-variable/caveat`) | pencil handwriting | SIL Open Font License 1.1, © The Caveat Project Authors |
+| Khronos PBR Neutral tone mapper | final tone mapping (formula re-implemented in `pipeline.js`) | published by the Khronos Group |
+| Bayesian Knowledge Tracing | the mastery model (implemented from the paper in `bkt.js`) | Corbett & Anderson, 1995 [2] |
+
+- **Datasets:** none external. The evaluation uses simulated learners generated by
+  `src/tutor/sim.js`; the generator and its parameters are in the repository.
+- **Pretrained models and external APIs:** none.
+- **Images, 3D models and audio files:** none. The wood, paper, cover, figures and sounds are all
+  generated in code at run time.
+- **Syllabus:** chapter titles and numbering are those of the NCERT Class XI and XII physics
+  textbooks; no textbook text or figures are reproduced.
+
+[1] R. R. Hake, "Interactive-engagement versus traditional methods: a six-thousand-student survey
+of mechanics test data for introductory physics courses", *American Journal of Physics* 66, 64
+(1998).
+
+[2] A. T. Corbett and J. R. Anderson, "Knowledge tracing: modeling the acquisition of procedural
+knowledge", *User Modeling and User-Adapted Interaction* 4, 253 (1995).
+
+## 6. Team and roles
+
+| Member | Role |
+|---|---|
+| Bilal Feroz | _add role_ |
+| _add member_ | _add role_ |
+| _add member_ | _add role_ |
+
+## 7. What we would build next
+
+- The rest of the syllabus: the engine needs one file per lesson.
+- A teacher's view: the same model, aggregated over a class, to show which misconception to
+  address tomorrow morning.
+- Fit the model's parameters to real response logs and repeat the evaluation with students.
+- Hindi and Arabic editions of the text; the figures need no translation.
