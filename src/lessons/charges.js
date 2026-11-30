@@ -35,7 +35,7 @@ const SPEED = 0.2;                    // how fast the beads run, figure units pe
 const AXIS = { flat: true, sin: 0, cos: 1, rhoMax: 0.5 };
 const PLANES = [0, 180, 60, 120].map((d) => {
   const flat = d % 180 === 0, s = Math.sin(rad(d)), c = Math.cos(rad(d));
-  return { flat, sin: flat ? 0 : s, cos: flat ? Math.sign(c) : c, rhoMax: flat ? 0.5 : 0.3 / s };
+  return { flat, sin: flat ? 0 : s, cos: flat ? Math.sign(c) : c, rhoMax: flat ? 0.5 : 0.285 / s };
 });
 
 /** Starting directions round a charge: more charge, more lines. Never along the axis itself. */
@@ -176,7 +176,7 @@ class ChargesFigure extends Figure {
   /** Rider, index arm, turned insulating post and sphere. Returns the sphere. */
   stand(group, tint) {
     this.ink(rbox(0.09, 0.034, 0.104, 0.008), { parent: group, at: [0, RAIL + 0.017, 0] });
-    this.ink(box(0.009, 0.009, 0.034), { parent: group, at: [0, RAIL + 0.005, 0.069], cast: false });
+    this.ink(box(0.009, 0.009, 0.026), { parent: group, at: [0, RAIL + 0.005, 0.063], cast: false });
     this.ink(lathe([[0.031, 0], [0.031, 0.01], [0.018, 0.022], [0.0135, 0.04], [0.0135, 0.105], [0.02, 0.112], [0.02, 0.122], [0.0135, 0.13], [0.0135, 0.152]], 24), { parent: group, at: [0, RAIL + 0.034, 0] });
     return this.ink(ball(RS, 36), { parent: group, at: [0, YC, 0], tint });
   }
@@ -284,7 +284,7 @@ class ChargesFigure extends Figure {
   refresh() {
     const F = (K * Math.abs(this.qa * this.qb) * 1e-12) / (this.r * this.r);
     this.F = F;
-    const pull = this.qa * this.qb < 0, L = clamp(0.2 * F, 0.03, 0.26);
+    const pull = this.qa * this.qb < 0, L = clamp(0.2 * F, 0.03, 0.24);
     this.fa.set(this._p.set(XA, 0.41, 0), this._v.set(pull ? L : -L, 0, 0));
     this.fb.set(this._p.set(this.xB, 0.455, 0), this._v.set(pull ? -L : L, 0, 0));
     this.fText.position.set((XA + this.xB) / 2, 0.545, 0);

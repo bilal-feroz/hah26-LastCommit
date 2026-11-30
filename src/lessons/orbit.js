@@ -425,7 +425,7 @@ export default {
   ],
   challenge: 'Put the shot into a perfectly circular orbit and let it come all the way round.',
   legend: ['the Earth', 'mountain', 'cannon', 'launch-speed lever'],
-  caption: "Newton's cannon. Blue is velocity, orange is gravity's pull; ink dots mark equal times. Mountain and orbit height are not to scale; far out, the clock runs fast.",
+  caption: "Newton's cannon. Blue is velocity, orange is gravity's pull; ink dots mark equal times. Mountain and orbit height are not to scale; far from the Earth the film runs faster.",
   instruction: 'Slide the lever (4) to set the speed. Tap the cannon (3).',
   options: [{ id: 'speed', label: 'Launch speed', choices: ['6', '7.9', '9.5', '11.2 km/s'], value: 1 }],
   Figure: OrbitFigure,

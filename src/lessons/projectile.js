@@ -20,6 +20,7 @@ const CUP = 1.2;               // metres from the launcher
 const SLOW = 1 / 3;
 const STROBE = 0.05;           // seconds between ink dots
 const BALL = 0.022;            // ball radius
+const Y0 = TOP + BALL;         // height of the ball's centre at launch, and again when it lands on the tray
 
 class ProjectileFigure extends Figure {
   build() {
@@ -35,9 +36,9 @@ class ProjectileFigure extends Figure {
     this.ink(box(TRAY_END + 0.42, TOP - PLATE, 0.22), { at: [(TRAY_END - 0.42) / 2, (TOP + PLATE) / 2, 0] });
 
     // launcher: two cheeks carrying a barrel that pivots at tray height
-    for (const z of [-0.05, 0.05]) this.ink(rbox(0.11, TOP - PLATE + 0.06, 0.02, 0.005), { at: [X0, PLATE + (TOP - PLATE + 0.06) / 2, z] });
+    for (const z of [-0.05, 0.05]) this.ink(rbox(0.11, Y0 - PLATE + 0.05, 0.02, 0.005), { at: [X0, PLATE + (Y0 - PLATE + 0.05) / 2, z] });
     this.barrel = new THREE.Group();
-    this.barrel.position.set(X0, TOP, 0);
+    this.barrel.position.set(X0, Y0, 0);
     this.parts.add(this.barrel);
     const tubeGeo = cyl(0.031, 0.21, 28);
     tubeGeo.rotateZ(-Math.PI / 2); tubeGeo.translate(0.062, 0, 0);
@@ -51,12 +52,12 @@ class ProjectileFigure extends Figure {
     // protractor: a quarter disc standing behind the barrel
     const pro = new THREE.CylinderGeometry(0.26, 0.26, 0.008, 48, 1, false, Math.PI / 2, Math.PI / 2);
     pro.rotateX(Math.PI / 2);
-    this.ink(pro, { at: [X0, TOP, -0.072], cast: false });
+    this.ink(pro, { at: [X0, Y0, -0.072], cast: false });
     for (let a = 0; a <= 90; a += 5) {
       const big = a % 15 === 0, r0 = big ? 0.215 : 0.236, c = Math.cos(rad(a)), s = Math.sin(rad(a));
-      this.line([V(X0 + c * r0, TOP + s * r0, -0.067), V(X0 + c * 0.257, TOP + s * 0.257, -0.067)], { width: big ? 1.6 : 1, opacity: 0.85 });
+      this.line([V(X0 + c * r0, Y0 + s * r0, -0.067), V(X0 + c * 0.257, Y0 + s * 0.257, -0.067)], { width: big ? 1.6 : 1, opacity: 0.85 });
     }
-    for (const a of [30, 45, 60]) this.text(`${a}°`, [X0 + Math.cos(rad(a)) * 0.3, TOP + Math.sin(rad(a)) * 0.3, -0.067], { h: 0.046, family: SERIF, weight: 600, color: '#1c2433' });
+    for (const a of [30, 45, 60]) this.text(`${a}°`, [X0 + Math.cos(rad(a)) * 0.3, Y0 + Math.sin(rad(a)) * 0.3, -0.067], { h: 0.046, family: SERIF, weight: 600, color: '#1c2433' });
 
     // the cup, sunk into the tray 1.2 m down range
     this.cupX = X0 + CUP * S;
@@ -82,7 +83,7 @@ class ProjectileFigure extends Figure {
     this.dots.count = 0; this.dots.frustumCulled = false;
     this.overlay.add(this.dots);
     this.fades.push({ mat: this.dots.material, base: 0.85 });
-    this.angleText = this.text('45°', [X0 - 0.05, TOP + 0.33, 0.03], { h: 0.1, weight: 700 });
+    this.angleText = this.text('45°', [X0 - 0.05, Y0 + 0.33, 0.03], { h: 0.1, weight: 700 });
     this.inText = this.text('in!', [this.cupX, TOP + 0.13, 0], { h: 0.1, weight: 700, color: '#a23b2a', opacity: 0 });
     this.inFade = this.fades[this.fades.length - 1];
 
@@ -95,7 +96,7 @@ class ProjectileFigure extends Figure {
     const grip = this.handle(this.barrel, 0.09, [0.12, 0, 0]);
     this.drag(grip, {
       plane: 'xy', hint: 0.1,
-      onMove: (p) => { this.setAngle(Math.atan2(p.y - TOP, p.x - X0)); },
+      onMove: (p) => { this.setAngle(Math.atan2(p.y - Y0, p.x - X0)); },
       onTap: () => this.fire(),
     });
     const trig = this.handle(this.barrel, 0.06, [-0.11, 0, 0]);
@@ -116,7 +117,7 @@ class ProjectileFigure extends Figure {
   }
 
   restBall() {
-    this.ball.position.set(X0 + Math.cos(this.angle) * 0.17, TOP + Math.sin(this.angle) * 0.17, 0);
+    this.ball.position.set(X0 + Math.cos(this.angle) * 0.17, Y0 + Math.sin(this.angle) * 0.17, 0);
   }
 
   setOption(id, i) { super.setOption(id, i); this.notesChanged(); }
@@ -150,13 +151,13 @@ class ProjectileFigure extends Figure {
     if (!f) { this.vx.set(V(0, 0, 0), V(0, 0, 0)); this.vy.set(V(0, 0, 0), V(0, 0, 0)); return; }
     f.t += dt * SLOW;
     const x = X0 + S * f.vx * f.t;
-    const y = TOP + S * (f.vy * f.t - 0.5 * G * f.t * f.t);
+    const y = Y0 + S * (f.vy * f.t - 0.5 * G * f.t * f.t);
     const vyNow = f.vy - G * f.t;
     const floor = this.ground(x);
     const m = new THREE.Matrix4();
     while (f.nextDot <= f.t && this.dots.count < 64) {
       const td = f.nextDot;
-      m.makeTranslation(X0 + S * f.vx * td, TOP + S * (f.vy * td - 0.5 * G * td * td), 0);
+      m.makeTranslation(X0 + S * f.vx * td, Y0 + S * (f.vy * td - 0.5 * G * td * td), 0);
       this.dots.setMatrixAt(this.dots.count++, m);
       this.dots.instanceMatrix.needsUpdate = true;
       f.nextDot += STROBE;
@@ -173,8 +174,10 @@ class ProjectileFigure extends Figure {
   }
 
   land(f, x, floor) {
-    const R = (x - X0) / S;
     const level = floor === TOP;
+    // on the level tray the landing point is known exactly; do not let the frame rate round it
+    if (level) x = X0 + (S * f.vx * 2 * f.vy) / G;
+    const R = (x - X0) / S;
     this.env.sound?.('land');
     this.ball.position.set(x, floor + BALL, 0);
     f.pts.push(V(x, floor + BALL, 0));
