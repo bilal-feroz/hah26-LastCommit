@@ -14,7 +14,7 @@ experiment to send you back to, and which question to ask next.
 
 ![One spread of the book: a wrong prediction, the lifted flap, the live figure and the tutor's pencilled note](docs/screenshots/spread.jpg)
 
-Pitch deck: [pitch/Prayog-pitch.pdf](pitch/Prayog-pitch.pdf)
+**Live:** https://hah26-lastcommit.vercel.app · Pitch deck: [pitch/Prayog-pitch.pdf](pitch/Prayog-pitch.pdf)
 
 ---
 
@@ -259,6 +259,9 @@ for the orbits that stay near the page (up to 9.5 km/s) its energy drifts by les
 been capped, which broke its proportionality to speed and to the number of turns.
 
 ## 4. Running it
+
+The quickest way is the hosted copy: https://hah26-lastcommit.vercel.app (a static build of this
+repository, deployed on Vercel). To run it yourself:
 
 Requirements: Node.js 20 or newer and a browser with WebGL 2 (any recent Chrome, Edge, Firefox or
 Safari).
