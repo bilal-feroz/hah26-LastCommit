@@ -106,9 +106,47 @@ function makePrints() {
     }
     g.putImageData(img, 0, 0);
     prints.set(L.id, c);
-    fig.dispose();
+    warm(fig);
   }
   pipe.donePrinting();
+}
+
+/**
+ * Draw a figure once, fully standing and lit, behind the opening veil. Every shader variant it uses
+ * (ink, glass, glow, beads, dashed lines, labels, shadows, outlines) is compiled now, so the first
+ * time the reader meets it nothing has to compile while it is moving.
+ */
+function warm(fig) {
+  fig.setLift(1);
+  inkU.uPen.value = 1.05; inkU.uFill.value = 1;
+  fig._fade(1);
+  book.leaf.visible = true;
+  pipe.render(scene, rig.camera, 0, 1 / 60);
+  book.leaf.visible = false;
+  fig.retire();
+}
+
+/** The same for the things that live on a page: flap, pencil notes, stamp, and the report figure. */
+function warmWidgets() {
+  const y = book.topY('L');
+  const flap = new Flap('L', [300, 1400, 1000, 240], y);
+  flap.shape(0.5);
+  const note = new HandNote('L', [48, 500, 244, 300], y);
+  note.set(['x'], { write: false });
+  const stamp = new Stamp('L', [170, 1700], y, 1);
+  stamp.show();
+  scene.add(flap.group, note.mesh, stamp.mesh);
+  const fig = new ReportFigure(env);
+  fig.build();
+  fig.bakePen();
+  scene.add(fig.root);
+  fig.place(FIG_AT[0], 0.2, FIG_AT[1]);
+  warm(fig);
+  // keep their materials (and so their compiled shaders); free only what is big
+  for (const o of [flap.group, note.mesh, stamp.mesh]) {
+    o.traverse((x) => { x.geometry?.dispose(); x.material?.map?.dispose(); });
+    o.removeFromParent();
+  }
 }
 
 /** When a spread is not the open one, its moving parts are printed into the page image. */
@@ -141,8 +179,7 @@ function page(s, side, state = 'rest', force = false) {
   let e = cache.get(key);
   if (!e) {
     const r = renderPage(s, side, state);
-    const tex = new THREE.CanvasTexture(r.canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
+    const tex = new THREE.CanvasTexture(r.canvas);     // no colour space: decoded in the page shader, 50x faster to upload
     tex.anisotropy = maxAniso;
     e = { tex, regions: r.regions, meta: r, state };
     cache.set(key, e);
@@ -264,6 +301,10 @@ async function goTo(target, after) {
   busy = true;
   await leave();
   const dir = Math.sign(target - cur), steps = Math.abs(target - cur);
+  // every page image the turn will show is drawn and sent to the GPU now, while nothing is moving
+  for (let i = 1; i <= steps; i++) {
+    for (const side of ['L', 'R']) pipe.renderer.initTexture(page(cur + dir * i, side).tex);
+  }
   if (steps > 1) sound('riffle');
   for (let i = 0; i < steps; i++) {
     const from = cur, to = cur + dir, last = i === steps - 1;
@@ -636,7 +677,12 @@ function begin(fresh) {
 
 async function boot() {
   await loadFonts();
+  // behind the veil: print each figure onto its page and compile everything the book will draw
+  stage.setLamp(1); rig.snap(POSE.spread);
+  book.setPage('L', page(0, 'L').tex); book.setPage('R', page(0, 'R').tex);
   makePrints();
+  warmWidgets();
+  inkU.uPen.value = 1; inkU.uFill.value = 1;
   const start = params.has('s') ? clamp(Number(params.get('s')) || 0, 0, N - 1) : null;
   cur = start ?? 0;
   book.setSpread(cur);
