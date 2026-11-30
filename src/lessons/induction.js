@@ -122,10 +122,12 @@ class InductionFigure extends Figure {
     });
 
     // induced poles of the coil: Lenz's law, written where it happens
-    this.indL = this.text('N', [CX - CL / 2 - 0.02, AY + 0.15, 0], { h: 0.075, weight: 700, color: '#b3261e', opacity: 0 });
-    this.indLFade = this.fades[this.fades.length - 1];
-    this.indR = this.text('S', [CX + CL / 2 + 0.02, AY + 0.15, 0], { h: 0.075, weight: 700, color: '#1f4fbf', opacity: 0 });
-    this.indRFade = this.fades[this.fades.length - 1];
+    // each end of the coil can become either pole, so each end has both letters waiting
+    this.ind = [-1, 1].map((sx) => ['N', 'S'].map((ch) => {
+      this.text(ch, [CX + sx * (CL / 2 + 0.02), AY + 0.15, 0], { h: 0.075, weight: 700, color: ch === 'N' ? '#b3261e' : '#1f4fbf', opacity: 0 });
+      return this.fades[this.fades.length - 1];
+    }));
+    this.leftIsN = true;
     this.readout = this.text('0.0 mV', [0.42, TOP + 0.02, 0.44], { h: 0.085, weight: 700 });
 
     this.callout(1, [X_OUT + 0.02, AY + 0.033, 0.033], [-0.09, 0.2, 0.06]);
@@ -250,12 +252,12 @@ class InductionFigure extends Figure {
 
     // Lenz: the coil's near end takes the pole that pushes back
     const k = clamp(Math.abs(this.emf) / 0.8, 0, 1);
-    this.indLFade.base = this.indRFade.base = k;
-    this.indLFade.mat.opacity = this.indRFade.mat.opacity = k * this._ov;
-    if (Math.abs(this.emf) > 0.25) {
-      const leftIsN = this.emf < 0;      // flux along +x growing -> induced field along -x -> left end is north
-      this.indL.set(leftIsN ? 'N' : 'S'); this.indR.set(leftIsN ? 'S' : 'N');
-    }
+    if (Math.abs(this.emf) > 0.25) this.leftIsN = this.emf < 0;   // flux along +x growing -> induced field along -x -> left end is north
+    this.ind.forEach((end, e) => end.forEach((fade, pole) => {
+      const isN = e === 0 ? this.leftIsN : !this.leftIsN;
+      fade.base = (pole === 0) === isN ? k : 0;
+      fade.mat.opacity = fade.base * this._ov;
+    }));
     const shown = Math.abs(this.emf) < 0.05 ? 0 : this.emf;
     this.readout.set(`${shown >= 0 ? '+' : '−'}${Math.abs(shown).toFixed(1)} mV`);
 

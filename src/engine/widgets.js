@@ -67,7 +67,7 @@ export class Flap {
     this.k = k;
     const P = this.pos.array, N = this.nrm.array, ds = this.h / FLAP_SEG;
     const flat = this.h * (1 - k);                  // how much is still lying down
-    const r = 0.013 + 0.012 * k;                    // the roll fattens as it takes up paper
+    const r = 0.011 + 0.008 * k;                    // the roll fattens as it takes up paper
     let z = 0, y = 0, prev = 0;
     for (let i = 0; i <= FLAP_SEG; i++) {
       const s = i * ds;
