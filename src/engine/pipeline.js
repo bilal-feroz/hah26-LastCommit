@@ -44,6 +44,35 @@ uniform sampler2D tSrc;
 varying vec2 vUv;
 void main() { gl_FragColor = vec4(texture2D(tSrc, vUv).rgb, 1.0); }`;
 
+const EDGE_FRAG = /* glsl */ `
+uniform sampler2D tInk;
+uniform vec2 uRes;
+uniform float uLine;
+varying vec2 vUv;
+vec3 octDecode(vec2 e) {
+  e = e * 2.0 - 1.0;
+  vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
+  float t = max(-n.z, 0.0);
+  n.xy += vec2(n.x >= 0.0 ? -t : t, n.y >= 0.0 ? -t : t);
+  return normalize(n);
+}
+void main() {
+  vec2 px = 1.0 / uRes;
+  float r = uLine;
+  vec4 c0 = texture2D(tInk, vUv);
+  vec4 a = texture2D(tInk, vUv + vec2( r,  r) * px);
+  vec4 b = texture2D(tInk, vUv + vec2(-r, -r) * px);
+  vec4 c = texture2D(tInk, vUv + vec2(-r,  r) * px);
+  vec4 d = texture2D(tInk, vUv + vec2( r, -r) * px);
+  float dz = abs(a.b + b.b - 2.0 * c0.b) + abs(c.b + d.b - 2.0 * c0.b);
+  float zref = max(max(max(a.b, b.b), max(c.b, d.b)), c0.b);
+  float eDepth = smoothstep(0.0035, 0.011, dz / max(zref, 1e-5));
+  float dn = (1.0 - dot(octDecode(a.rg), octDecode(b.rg))) + (1.0 - dot(octDecode(c.rg), octDecode(d.rg)));
+  float eNorm = smoothstep(0.10, 0.42, dn);
+  float seen = max(max(max(a.a, b.a), max(c.a, d.a)), c0.a);
+  gl_FragColor = vec4(0.0, 0.0, 0.0, max(eDepth, eNorm) * seen);
+}`;
+
 const COMPOSITE_FRAG = /* glsl */ `
 uniform sampler2D tColor;
 uniform sampler2D tInk;
@@ -56,6 +85,7 @@ uniform float uBloom;
 uniform float uExposure;
 uniform float uVignette;
 uniform float uFade;
+uniform float uEdge;
 uniform vec3 uInkCol;
 varying vec2 vUv;
 
@@ -121,7 +151,7 @@ void main() {
   edge *= 0.84 + 0.16 * vnoise(frag / 2.6);            // slightly dry nib
 
   vec3 col = texture2D(tColor, vUv).rgb;
-  col = mix(col, uInkCol, edge * 0.94);
+  col = mix(col, uInkCol, edge * uEdge);
 
   vec3 bloom = texture2D(tBloomA, vUv).rgb * 0.55 + texture2D(tBloomB, vUv).rgb * 0.85;
   col += bloom * uBloom;
@@ -183,11 +213,53 @@ export class Pipeline {
       tBloomA: { value: this.rtA.texture }, tBloomB: { value: this.rtB.texture },
       uRes: { value: new THREE.Vector2(2, 2) }, uTime: { value: 0 },
       uLine: { value: 1.1 }, uBloom: { value: 1.0 }, uExposure: { value: 1.0 }, uVignette: { value: 0.42 },
-      uFade: { value: 1 }, uInkCol: inkU.uInkCol,
+      uFade: { value: 1 }, uEdge: { value: 0.94 }, uInkCol: inkU.uInkCol,
     });
 
+    this.mEdge = mk(EDGE_FRAG, { tInk: { value: null }, uRes: { value: new THREE.Vector2(2, 2) }, uLine: { value: 1.4 } });
+    this.floatOK = floatOK;
     this._ft = 16; this._slow = 0;
   }
+
+  /**
+   * Outline whatever ink objects the camera sees and return the result as RGBA bytes (alpha = ink).
+   * Used once per lesson, from straight above, to print the figure's flat drawing onto its page.
+   */
+  printInk(scene, camera, w, h, line = 1.4) {
+    const r = this.renderer;
+    if (!this.rtPrintG) {
+      this.rtPrintG = new THREE.WebGLRenderTarget(w, h, { type: this.floatOK ? THREE.FloatType : THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, samples: 4 });
+      this.rtPrint = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
+    }
+    const bg = scene.background;
+    scene.background = null;
+    scene.overrideMaterial = this.gMat;
+    camera.layers.set(INK_LAYER);
+    r.setRenderTarget(this.rtPrintG);
+    r.setClearColor(this.inkClear, 0);
+    r.render(scene, camera);
+    scene.overrideMaterial = null;
+    scene.background = bg;
+    const u = this.mEdge.uniforms;
+    u.tInk.value = this.rtPrintG.texture; u.uRes.value.set(w, h); u.uLine.value = line;
+    r.setClearColor(0x000000, 0);
+    this._pass(this.mEdge, this.rtPrint);
+    const px = new Uint8Array(w * h * 4);
+    r.readRenderTargetPixels(this.rtPrint, 0, 0, w, h, px);
+    r.setRenderTarget(null);
+    r.setClearColor(0x000000, 1);
+    return px;
+  }
+
+  /** Free the print targets once every page has been printed. */
+  donePrinting() {
+    this.rtPrintG?.dispose(); this.rtPrint?.dispose();
+    this.rtPrintG = this.rtPrint = null;
+  }
+
+  /** How dark the figure's outlines are drawn (0.94 fresh ink, lower to match a printed page). */
+  get inkAlpha() { return this.mComp.uniforms.uEdge.value; }
+  set inkAlpha(v) { this.mComp.uniforms.uEdge.value = v; }
 
   get fade() { return this.mComp.uniforms.uFade.value; }
   set fade(v) { this.mComp.uniforms.uFade.value = v; }
