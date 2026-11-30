@@ -72,8 +72,8 @@ function coverArt() {
   g.globalAlpha = 0.85;
   g.fillText('with the experiments inside', W / 2, 1050);
   g.font = '500 26px "Source Serif 4 Variable", Georgia, serif';
-  g.letterSpacing = '7px'; g.globalAlpha = 0.7;
-  g.fillText('NCERT · CBSE', W / 2 + 3, 1304);
+  g.letterSpacing = '6px'; g.globalAlpha = 0.7;
+  g.fillText('FOR THE NCERT SYLLABUS', W / 2 + 3, 1304);
   return c;
 }
 
