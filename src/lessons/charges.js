@@ -155,17 +155,17 @@ class ChargesFigure extends Figure {
     this.callout(5, [0.44, PLATE + 0.002, 0.085], [0.09, 0.08, 0.19]);
 
     // touch
-    this.tap(this.handle(this.A, 0.085, [0, YC, 0]), () => this.flipA(), { hint: 0.1, hintOn: this.sA });
+    this.tap(this.handle(this.A, 0.085, [0, YC, 0]), () => { this._mine(); this.flipA(); }, { hint: 0.1, hintOn: this.sA });
     this.drag(this.handle(this.B, 0.09, [0, YC, 0]), {
       plane: 'xz', hint: 0.105, hintOn: this.sB,
-      onStart: () => { this._run++; this._glide++; this.clearTags(); this.grabX = this.xB; this.rest(); },
+      onStart: () => { this._mine(); this._run++; this._glide++; this.clearTags(); this.grabX = this.xB; this.rest(); },
       onMove: (p, p0) => this.setR((this.grabX + p.x - p0.x - XA) / S),
       onEnd: () => this.rest(),
       onTap: () => this.cycleB(),
     });
     this.drag(this.handle(this.T, 0.065, [0, YC, 0]), {
       plane: 'xz', hint: 0.058, hintOn: this.pith,
-      onStart: () => { this.gx = this.T.position.x; this.gz = this.T.position.z; },
+      onStart: () => { this._mine(); this.gx = this.T.position.x; this.gz = this.T.position.z; },
       onMove: (p, p0) => this.placeTest(this.gx + p.x - p0.x, this.gz + p.z - p0.z, true),
     });
 
@@ -191,7 +191,10 @@ class ChargesFigure extends Figure {
   }
 
   // ------------------------------------------------------------------ what the reader changes
-  primary() { this.flipA(); }
+  primary() { this._mine(); this.flipA(); }
+
+  /** The reader has touched the apparatus: from here on what happens is theirs, and the book stops moving it. */
+  _mine() { this._byBook = false; this._act = (this._act || 0) + 1; this._home = null; }
 
   flipA() {
     this.qa = -this.qa;
@@ -206,6 +209,7 @@ class ChargesFigure extends Figure {
 
   setOption(id, i) {
     super.setOption(id, i);
+    if (!this._acting && !this._staging) this._byBook = false;    // a choice ringed by the reader is theirs
     if (id !== 'qb') return;
     this.qb = QB[clamp(Math.round(Number(i)) || 0, 0, QB.length - 1)];
     this.applyCharges();
@@ -429,7 +433,10 @@ class ChargesFigure extends Figure {
   onLive() {
     // breathe once, so the reader sees the field is alive and that B moves
     const r0 = this.r, run = this._run;
-    this.glide(Math.min(R_MAX, r0 + 0.11), 0.55).then(() => { if (this.live && run === this._run) this.glide(r0, 0.6); });
+    this._home = r0;                     // where B belongs while this greeting is still out
+    this.glide(Math.min(R_MAX, r0 + 0.11), 0.55)
+      .then(() => (this.live && run === this._run ? this.glide(r0, 0.6) : null))
+      .then(() => { this._home = null; });
   }
 
   /** "Drag the right-hand sphere away, and watch the force fall": do exactly that once, then put it back. */
@@ -445,10 +452,59 @@ class ChargesFigure extends Figure {
     this.since += dt;
     if (this.dirty && this.since > 0.09) this.rebuild();
     this.run(dt);
-    if (this.atNull && this.qa > 0 && this.qb > 0) {
+    // the challenge is the reader's: an arrangement the book has just made cannot win it for them
+    if (this.atNull && this.qa > 0 && this.qb > 0 && !this._byBook) {
       this.hold += dt;
       if (this.hold > 0.35 && !this._done) { this.env.sound?.('chime'); this.done(); }
     } else this.hold = 0;
+  }
+
+  // ------------------------------------------------------------------ for the book's tutor (src/ai/actions.js)
+  _opt(id, i) {
+    this._acting = true;
+    try { if (this.env.setOption) this.env.setOption(id, i); else this.setOption(id, i); } finally { this._acting = false; }
+  }
+
+  /** The figure's live numbers, in the words the tutor is given. */
+  snapshot() {
+    return {
+      charge_A_uC: this.qa,
+      charge_B_uC: this.qb,
+      separation_m: Number(this.r.toFixed(2)),
+      force_N: Number(this.F.toPrecision(3)),
+      force_is: this.qa * this.qb < 0 ? 'attraction' : 'repulsion',
+    };
+  }
+
+  /**
+   * One command from the tutor: 'separation' (metres between centres), 'chargeB' (0, 1 or 2) or 'flipA'.
+   * Resolves when it has been carried out. B is moved without being "rested", so nothing the book
+   * does here is recorded as the reader's own doubling of the distance.
+   */
+  async act(name, value) {
+    this.cue('yours');
+    if (!this.live) return false;
+    this._byBook = true;
+    const tok = (this._act = (this._act || 0) + 1);
+    this._run++;                                           // calls off the greeting and any staged sequence
+    if (this._home != null) {
+      // the greeting had B part-way out: put it back where it belongs before doing anything else
+      const home = this._home;
+      this._home = null;
+      if (name !== 'separation') await this.glide(home, 0.25);
+    }
+    if (name === 'separation') {
+      const to = clamp(Number(value) || this.r, R_MIN, R_MAX);
+      this.clearTags();
+      const glide = this.glide(to, clamp(Math.abs(to - this.r) * 4, 0.5, 1.6));
+      // if the reader takes hold of B the glide stops by itself (their grip bumps _glide)
+      await glide;
+      if (this.live && tok === this._act) await wait(0.25);     // let the field lines redraw
+      return true;
+    }
+    if (name === 'chargeB') { this._opt('qb', clamp(Math.round(Number(value)) || 0, 0, QB.length - 1)); await wait(0.35); return true; }
+    if (name === 'flipA') { this.flipA(); await wait(0.35); return true; }
+    return false;
   }
 
   clearTags() {

@@ -174,12 +174,12 @@ class LensFigure extends Figure {
     // touch: slide the candle and the screen along the bench, tap the card
     this.drag(this.grab(this.candle, 0.11, 0.3, 0.14, [0, 0.25, 0]), {
       plane: 'xz', hint: 0.085, hintOn: mark(this.candle, 0, 0.2, 0.03),
-      onStart: (p0) => { this.touch(); this._g = { x: p0.x, at: this.u }; },
+      onStart: (p0) => { this._mine(); this.touch(); this._g = { x: p0.x, at: this.u }; },
       onMove: (p) => { this.setCandle(this._g.at - (p.x - this._g.x) / CM, true); },
     });
     this.drag(this.grab(this.screen, 0.1, SCR_HH * 2 + 0.04, SCR_HW * 2 + 0.02, [0.006, AXIS - 0.02, 0]), {
       plane: 'xz', hint: 0.08, hintOn: mark(this.screen, 0, RIDER_TOP - 0.01, 0.07),
-      onStart: (p0) => { this.touch(); this._g = { x: p0.x, at: this.s }; },
+      onStart: (p0) => { this._mine(); this.touch(); this._g = { x: p0.x, at: this.s }; },
       onMove: (p) => { this.setScreen(this._g.at + (p.x - this._g.x) / CM, true); },
     });
     this.tap(this.grab(this.cardArm, 0.05, CARD_HI - CARD_LO + 0.03, 0.33, [0, (CARD_HI + CARD_LO) / 2, 0.167]), () => this.toggleCard(), { hint: 0.075, hintOn: this.cardMesh });
@@ -230,7 +230,10 @@ class LensFigure extends Figure {
   /** Image distance in cm from the lens formula, 1/v - 1/u = 1/f with u negative. */
   vOf(u) { return Math.abs(u - F) < 0.03 ? Infinity : (F * u) / (u - F); }
 
-  touch() { this._touched = true; this._demo?.cancel?.(); }
+  touch() { this._touched = true; this._demo?.cancel?.(); this._home = null; }
+
+  /** The reader has taken hold of the bench: from here on what happens is theirs, and the book stops moving it. */
+  _mine() { this._byBook = false; this._act = (this._act || 0) + 1; this._home = null; }
 
   setCandle(u, user = false) {
     this.u = clamp(u, U_MIN, U_MAX);
@@ -257,6 +260,7 @@ class LensFigure extends Figure {
   }
 
   toggleCard() {
+    this._mine();
     this.touch();
     const next = this.card ? 0 : 1;
     if (this.env.setOption) this.env.setOption('card', next); else this.setOption('card', next);
@@ -264,6 +268,7 @@ class LensFigure extends Figure {
 
   setOption(id, i) {
     super.setOption(id, i);
+    if (!this._acting && !this._staging) this._byBook = false;    // a choice ringed by the reader is theirs
     if (id === 'card') this.setCard(i === 1);
   }
 
@@ -361,8 +366,9 @@ class LensFigure extends Figure {
     if (same && user) { if (!this._done) this.env.sound?.('chime'); this.done(); }
 
     // the experiment the question asks about: half the lens covered while a sharp image stands
+    // (when it is the book that put the card there, it is a demonstration and is not recorded as theirs)
     const half = blocking && sharp;
-    if (half && !this._half && this.live) this.ran('half-card');
+    if (half && !this._half && this.live && !this._byBook) this.ran('half-card');
     this._half = half;
     this.notesChanged();
   }
@@ -371,10 +377,12 @@ class LensFigure extends Figure {
   onLive() {
     // nudge the candle and let the rays and the image answer, so the reader sees they are connected
     const u0 = this.u;
+    this._home = u0;                     // where the candle belongs while this greeting is still out
     const out = (this._demo = tween(0.55, (k) => this.setCandle(u0 + 3.2 * k), ease.inOut, 0.35));
     out.then((ok) => {
       if (!ok || !this.live || this._touched) return;
       this._demo = tween(0.6, (k) => this.setCandle(u0 + 3.2 * (1 - k)), ease.inOut, 0.15);
+      this._demo.then((done) => { if (done) this._home = null; });
     });
   }
 
@@ -406,6 +414,67 @@ class LensFigure extends Figure {
       this.cardArm.rotation.y = (-Math.PI / 2) * (1 - smooth(this.cardK));
       if ((this.cardK > 0.5) !== was) this.solve();
     }
+  }
+
+  // ------------------------------------------------------------------ for the book's tutor (src/ai/actions.js)
+  _opt(id, i) {
+    this._acting = true;
+    try { if (this.env.setOption) this.env.setOption(id, i); else this.setOption(id, i); } finally { this._acting = false; }
+  }
+
+  /** The figure's live numbers, in the words the tutor is given. */
+  snapshot() {
+    const v = this.v, finite = isFinite(v) && Math.abs(v) < 1000;
+    return {
+      object_cm: Number(this.u.toFixed(1)),
+      screen_cm: Number(this.s.toFixed(1)),
+      image_cm: finite ? Number(v.toFixed(1)) : null,
+      magnification: finite && isFinite(this.m) ? Number(this.m.toFixed(2)) : null,
+      image: !finite ? 'none: the rays leave the lens parallel'
+        : v < 0 ? 'virtual, no image on the screen'
+          : this.sharp ? 'sharp on the screen' : 'blurred on the screen',
+      card: this.card ? 'top half covered' : 'off',
+    };
+  }
+
+  /**
+   * One command from the tutor: 'candle' or 'screen' (centimetres from the lens), 'focus' (put the screen
+   * where the image is sharp) or 'card' (0 off, 1 over the top half). Resolves when it has been carried out.
+   * Everything is moved as the book, not as the reader: it cannot win the challenge, and a card the
+   * book swings across is not recorded as the reader's experiment.
+   */
+  async act(name, value) {
+    this.cue('yours');
+    if (!this.live) return false;
+    const home = this._home;                               // set only while the greeting nudge is still out
+    this.touch();                                          // calls the greeting off
+    this._byBook = true;
+    const tok = (this._act = (this._act || 0) + 1);
+    const mine = () => this.live && this._byBook && tok === this._act;
+    const glide = (from, to, set) => tween(clamp(Math.abs(to - from) * 0.09, 0.45, 1.2), (k) => { if (mine()) set(lerp(from, to, k)); }, ease.inOut);
+    // the greeting had the candle part-way out: put it back where it belongs before doing anything else
+    if (home != null && name !== 'candle') await glide(this.u, home, (u) => this.setCandle(u));
+    if (name === 'candle') {
+      await glide(this.u, clamp(Number(value) || this.u, U_MIN, U_MAX), (u) => this.setCandle(u));
+      return true;
+    }
+    if (name === 'screen') {
+      await glide(this.s, clamp(Number(value) || this.s, S_MIN, S_MAX), (s) => this.setScreen(s));
+      return true;
+    }
+    if (name === 'focus') {
+      const v = this.vOf(this.u);
+      if (!(v >= S_MIN && v <= S_MAX)) return true;         // no real image on the bench: nothing to bring into focus
+      await glide(this.s, v, (s) => this.setScreen(s));
+      if (mine()) this.setScreen(v);
+      return true;
+    }
+    if (name === 'card') {
+      this._opt('card', clamp(Math.round(Number(value)) || 0, 0, 1));
+      await wait(0.6);                                     // the card takes about that long to swing across
+      return true;
+    }
+    return false;
   }
 
   /** The tutor's counter-experiment: a sharp, same-size image, then the card over the top half. */

@@ -142,13 +142,13 @@ class InductionFigure extends Figure {
     const grip = this.handle(this.magnet, 0.085, [-ML / 2 - 0.2, 0, 0]);
     this.drag(grip, {
       plane: 'xz', hint: 0.06, hintOn: this.knob,
-      onStart: (p) => { this._grab = this.xm - p.x; this._auto = false; },
+      onStart: (p) => { this._mine(); this._grab = this.xm - p.x; this._auto = false; },
       onMove: (p) => { this.xm = clamp(p.x + this._grab, X_OUT, X_IN); },
     });
     const body = this.handle(this.magnet, 0.1, [0, 0, 0]);
     this.drag(body, {
       plane: 'xz', hint: false,
-      onStart: (p) => { this._grab = this.xm - p.x; this._auto = false; },
+      onStart: (p) => { this._mine(); this._grab = this.xm - p.x; this._auto = false; },
       onMove: (p) => { this.xm = clamp(p.x + this._grab, X_OUT, X_IN); },
       onTap: () => this.turnOver(),
     });
@@ -159,9 +159,13 @@ class InductionFigure extends Figure {
 
   setOption(id, i) {
     super.setOption(id, i);
+    if (!this._acting && !this._staging) this._byBook = false;    // a choice ringed by the reader is theirs
     if (id === 'turns') this.windings.forEach((w, k) => { w.visible = k === i; });
     this.notesChanged();
   }
+
+  /** The reader has taken hold of the magnet: from here on what happens is theirs, and the book stops moving it. */
+  _mine() { this._byBook = false; this._act = (this._act || 0) + 1; this._greet = (this._greet || 0) + 1; }
 
   /** Flux linkage per turn, averaged along the coil (arbitrary units; +x is positive). */
   linkage() {
@@ -194,21 +198,24 @@ class InductionFigure extends Figure {
   }
 
   async slide(to, dur) {
-    const from = this.xm;
+    const from = this.xm, id = (this._slide = (this._slide || 0) + 1);
     this._auto = true;
-    await tween(dur, (k) => { if (this._auto) this.xm = lerp(from, to, k); }, ease.inOut);
+    // only the newest slide moves the magnet: an older one that is still running lets go
+    await tween(dur, (k) => { if (this._auto && id === this._slide) this.xm = lerp(from, to, k); }, ease.inOut);
   }
 
   onLive() {
     if (this.narrated) return;          // the voice asks for each move as it describes it (see cue)
     // show the whole idea once without being asked: in, pause, out
+    const g = (this._greet = (this._greet || 0) + 1);
     (async () => {
       await wait(0.3);
-      if (!this.live || this.moved) return;
+      if (!this.live || this.moved || g !== this._greet) return;
       await this.slide(X_IN - 0.02, 0.7);
       await wait(0.45);
+      if (g !== this._greet) return;    // the reader, or a command from the tutor, has taken over
       if (this._auto) await this.slide(X_OUT, 0.8);
-      this._auto = false;
+      if (g === this._greet) this._auto = false;
     })();
   }
 
@@ -221,6 +228,58 @@ class InductionFigure extends Figure {
     this._auto = true;                  // from the first word the magnet is the book's to move
     // a brisk push that starts as the instruction ends, so the needle jumps on the word "kicks"
     wait(name === 'in' ? 1.3 : 0.95).then(() => { if (run === this._cued && this.live) this.slide(name === 'in' ? X_IN - 0.02 : X_OUT, 0.55); });
+  }
+
+  // ------------------------------------------------------------------ for the book's tutor (src/ai/actions.js)
+  _opt(id, i) {
+    this._acting = true;
+    try { if (this.env.setOption) this.env.setOption(id, i); else this.setOption(id, i); } finally { this._acting = false; }
+  }
+
+  /** The figure's live numbers, in the words the tutor is given. */
+  snapshot() {
+    const emf = Math.abs(this.emf) < 0.05 ? 0 : this.emf;
+    return {
+      turns: this.n,
+      magnet: Math.abs(this.vel) > 0.02 ? 'moving' : Math.abs(this.xm - CX) < 0.09 ? 'inside the coil' : 'outside the coil',
+      pole_facing_coil: this.flip > 0 ? 'north' : 'south',
+      emf_mV: Number(emf.toFixed(1)),
+      peak_mV: Number(Math.abs(this.peak).toFixed(1)),
+    };
+  }
+
+  /**
+   * One command from the tutor: 'turns' (0, 1 or 2), 'push' or 'pull' (seconds the move takes) or 'flip'.
+   * Resolves when it has been carried out. While the book moves the magnet `_auto` is set, so the kick it
+   * makes is neither the reader's best nor a win; and a magnet the book has parked in the coil is not
+   * the reader holding it still.
+   */
+  async act(name, value) {
+    this.cue('yours');
+    if (!this.live) return false;
+    this._greet = (this._greet || 0) + 1;                  // calls off the greeting, if it is still going
+    this._byBook = true;
+    const tok = (this._act = (this._act || 0) + 1);
+    const mine = () => this.live && this._byBook && tok === this._act;
+    if (name === 'turns') { this._opt('turns', clamp(Math.round(Number(value)) || 0, 0, TURNS.length - 1)); await wait(0.3); return true; }
+    if (name === 'push' || name === 'pull') {
+      const push = name === 'push', dur = clamp(Number(value) || 1, 0.3, 3);
+      const inside = this.xm > (X_OUT + X_IN) / 2;
+      if (push === inside) {
+        // it is already where the move would end: take it back briskly, let the needle settle, then do as asked
+        await this.slide(push ? X_OUT : X_IN, 0.45);
+        if (!mine()) return true;
+        await wait(0.6);
+        if (!mine()) return true;
+      }
+      await this.slide(push ? X_IN : X_OUT, dur);
+      if (!mine()) return true;
+      await wait(0.5);
+      if (mine()) { this.moved = false; this.still = 0; }
+      return true;
+    }
+    if (name === 'flip') { await this.turnOver(); await wait(0.25); return true; }
+    return false;
   }
 
   /** The tutor's counter-experiment: push the magnet in, then hold it dead still inside the coil. */
@@ -280,7 +339,8 @@ class InductionFigure extends Figure {
     // has the reader really tried holding the magnet still inside the coil?
     const inside = Math.abs(this.xm - CX) < 0.09;
     if (Math.abs(vRaw) > 0.04) { this.moved = true; this.still = 0; }
-    else if (inside && this.moved && (!this._told || this._staging)) { this.still += dt; if (this.still > 1.6) { this.ran('hold-still'); this.moved = false; } }
+    // (not while the narration or a command from the tutor is the one holding it there)
+    else if (inside && this.moved && (this._staging || (!this._told && !this._byBook))) { this.still += dt; if (this.still > 1.6) { this.ran('hold-still'); this.moved = false; } }
     if (byHand && Math.abs(this.emf) >= GOAL) this.done();
     this._nt = (this._nt || 0) + dt;
     if (this._nt > 0.15) { this._nt = 0; this.notesChanged(); }

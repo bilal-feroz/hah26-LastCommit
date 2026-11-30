@@ -7,7 +7,7 @@ import { Figure, V } from '../engine/figure.js';
 import { plate, box, rbox, cyl, ball, torus, decal } from '../engine/parts.js';
 import { COLORS } from '../engine/ink.js';
 import { SERIF, font } from '../engine/type.js';
-import { clamp, rad, deg, wait, TAU } from '../engine/util.js';
+import { clamp, lerp, rad, deg, wait, tween, ease, TAU } from '../engine/util.js';
 import { pose } from '../engine/camera.js';
 
 const PLATE = 0.034;
@@ -200,6 +200,7 @@ class PendulumFigure extends Figure {
     this.drag(grip, {
       plane: 'xy', hint: 0.085,
       onStart: (p0) => {
+        this._mine();
         this.held = true; this.heldT = 0; this.om = 0;
         this._th0 = this.th;
         this._a0 = Math.atan2(p0.x - PX, PY - p0.y);
@@ -218,7 +219,7 @@ class PendulumFigure extends Figure {
     const pull = this.handle(this.ringG, 0.065);
     this.drag(pull, {
       plane: 'xy', hint: 0.062,
-      onStart: () => { this._L0 = this.Lm; },
+      onStart: () => { this._mine(); this._L0 = this.Lm; },
       onMove: (p, p0) => {
         // the ring and the bob share one string: ring up, bob down
         const dy = p.y - p0.y;
@@ -232,7 +233,10 @@ class PendulumFigure extends Figure {
 
   _show(fade, on) { fade.base = on ? 1 : 0; fade.mat.opacity = fade.base * this._ov; }
 
-  primary() { this.release(rad(8)); }
+  primary() { this._mine(); this.release(rad(8)); }
+
+  /** The reader has touched the pendulum: from here on what it does is theirs, and the book stops moving it. */
+  _mine() { this._byBook = false; this._act = (this._act || 0) + 1; }
 
   onLive() { this.release(rad(10)); }
 
@@ -261,6 +265,7 @@ class PendulumFigure extends Figure {
 
   setOption(id, i) {
     super.setOption(id, i);
+    if (!this._acting && !this._staging) this._byBook = false;    // a choice ringed by the reader makes the swing theirs
     if (id === 'bob') {
       this.bobs?.forEach((g, k) => { g.visible = k === i; });
       this.cross = null;                     // time the next swing wholly with the new bob
@@ -284,6 +289,9 @@ class PendulumFigure extends Figure {
     if (!isFinite(T) || T <= 0) return;
     this.Tm = T; this.amp = amp;
     this.readout.set(`T = ${T.toFixed(2)} s`);
+    // a swing the book set going is a demonstration: it is timed, but it is not the reader's experiment
+    // and it cannot win the challenge
+    if (this._byBook) { this.notesChanged(); return; }
     // has the reader now timed two different bobs on the same string, under the same gravity?
     const key = `${this.Lm.toFixed(2)}|${this.options.g}`;
     if (key !== this.seenKey) { this.seenKey = key; this.seen.clear(); }
@@ -377,6 +385,50 @@ class PendulumFigure extends Figure {
       mk[q++].set(fromLeft ? this.xb : this.xa, YT, z);
     }
     this.marks.setPoints(mk, q);
+  }
+
+  // ------------------------------------------------------------------ for the book's tutor (src/ai/actions.js)
+  _opt(id, i) {
+    this._acting = true;
+    try { if (this.env.setOption) this.env.setOption(id, i); else this.setOption(id, i); } finally { this._acting = false; }
+  }
+
+  /** The figure's live numbers, in the words the tutor is given. */
+  snapshot() {
+    const k = BOBS[this.options.bob] ? this.options.bob : 1;
+    return {
+      length_m: Number(this.Lm.toFixed(2)),
+      bob: `${['cork', 'brass', 'lead'][k]} ${BOBS[k].grams} g`,
+      gravity: this.options.g === 1 ? 'Moon' : 'Earth',
+      measured_period_s: this.Tm ? Number(this.Tm.toFixed(2)) : null,
+    };
+  }
+
+  /**
+   * One command from the tutor: 'length' (metres), 'bob' (0, 1 or 2), 'gravity' (0 Earth, 1 Moon) or
+   * 'release' (degrees). Resolves when it has been carried out; a release is watched for about two swings.
+   */
+  async act(name, value) {
+    this.cue('yours');
+    if (!this.live) return false;
+    this._byBook = true;
+    const tok = (this._act = (this._act || 0) + 1);
+    const mine = () => this.live && this._byBook && tok === this._act;
+    if (name === 'length') {
+      const from = this.Lm, to = clamp(Number(value) || from, L_MIN, L_MAX);
+      await tween(0.8, (k) => { if (mine()) this.setLength(lerp(from, to, k)); }, ease.inOut);
+      return true;
+    }
+    if (name === 'bob') { this._opt('bob', clamp(Math.round(Number(value)) || 0, 0, BOBS.length - 1)); await wait(0.3); return true; }
+    if (name === 'gravity') { this._opt('g', clamp(Math.round(Number(value)) || 0, 0, GRAV.length - 1)); await wait(0.3); return true; }
+    if (name === 'release') {
+      this.release(rad(clamp(Number(value) || 10, 2, 40)));
+      const g = GRAV[this.options.g] ?? GRAV[0];
+      const until = Math.min(6, 2.1 * TAU * Math.sqrt(this.Lm / g) + 0.3);
+      for (let t = 0; t < until && mine(); t += 0.05) await wait(0.05);
+      return true;
+    }
+    return false;
   }
 
   /** The tutor's counter-experiment: same string, same gravity, three very different bobs. */

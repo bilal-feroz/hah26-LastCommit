@@ -7,7 +7,7 @@ import { Figure, V } from '../engine/figure.js';
 import { plate, cyl, ball, lathe, rbox, Arrow, decal, wordCanvas } from '../engine/parts.js';
 import { COLORS } from '../engine/ink.js';
 import { SERIF } from '../engine/type.js';
-import { clamp, rad, wait, smoothstep, TAU } from '../engine/util.js';
+import { clamp, lerp, rad, wait, tween, ease, smoothstep, TAU } from '../engine/util.js';
 import { pose } from '../engine/camera.js';
 
 const PLATE = 0.034;
@@ -170,7 +170,7 @@ class OrbitFigure extends Figure {
     const grab = this.handle(this.lever, 0.075, [0, 0.09, 0]);
     this.drag(grab, {
       plane: 'xz', hint: 0.06, hintOn: this.grip,
-      onStart: () => { this._leverX0 = this.lever.position.x; },
+      onStart: () => { this._act = (this._act || 0) + 1; this._leverX0 = this.lever.position.x; },   // the reader has the lever: the book lets go
       onMove: (p, p0) => { this.setSpeed(vOf((this._leverX0 ?? this.lever.position.x) + (p.x - p0.x))); },
     });
     const trig = this.handle(this.cannon, 0.07, [-0.02, 0, -0.01]);
@@ -198,7 +198,10 @@ class OrbitFigure extends Figure {
 
   show(fade, on) { fade.base = on ? 1 : 0; fade.mat.opacity = fade.base * this._ov; }
 
-  /** source is 'hand' (the reader), 'tutor' (a staged experiment) or 'auto' (the shot that greets you). */
+  /**
+   * source is 'hand' (the reader), 'tutor' (a staged experiment), 'auto' (the shot that greets you)
+   * or 'book' (fired at the tutor's command: a demonstration, never the reader's experiment).
+   */
   fire(source = 'hand', speed = this.speed) {
     if (!this.live) return;
     if (source === 'hand') this._hand = true;
@@ -262,6 +265,7 @@ class OrbitFigure extends Figure {
     s.turned = true;
     if (s.source === 'auto') return;          // the greeting shot is nobody's experiment
     this.env.sound?.('chime');
+    if (s.source === 'book') return;          // nor is one the book fired when it was asked to show something
     this.ran('circular');
     if (s.source === 'hand' && Math.abs(s.v0 - VC) <= 0.12) this.done();
   }
@@ -325,7 +329,45 @@ class OrbitFigure extends Figure {
   erase(line) { line.removeFromParent(); line.geometry.dispose(); line.material.dispose(); }
 
   onLive() {
-    wait(0.4).then(() => { if (this.live && !this.fired) this.fire('auto', VC); });
+    wait(0.4).then(() => { if (this.live && !this.fired && !this._byBook) this.fire('auto', VC); });
+  }
+
+  // ------------------------------------------------------------------ for the book's tutor (src/ai/actions.js)
+  _opt(id, i) { if (this.env.setOption) this.env.setOption(id, i); else this.setOption(id, i); }
+
+  /** The figure's live numbers, in the words the tutor is given. */
+  snapshot() {
+    const s = this.shot;
+    const last = !s || s.how === 'lost' ? 'none' : s.how === 'crash' ? 'hit the ground' : s.how === 'gone' ? 'escaped' : s.turned ? 'orbiting' : 'in flight';
+    return { speed_km_s: this.speed, last_shot: last, last_shot_speed_km_s: last === 'none' ? null : s.v0 };
+  }
+
+  /**
+   * One command from the tutor: 'speed' (km/s) or 'fire'. Resolves when it has been carried out; a shot
+   * is followed until it lands, escapes or comes once round, for six seconds at most.
+   */
+  async act(name, value) {
+    this.cue('yours');
+    if (!this.live) return false;
+    this._byBook = true;                                   // also calls off the greeting shot
+    const tok = (this._act = (this._act || 0) + 1);
+    const mine = () => this.live && tok === this._act;
+    if (name === 'speed') {
+      const from = this.speed, to = clamp(Math.round((Number(value) || VC) * 10) / 10, V_MIN, V_MAX);
+      await tween(0.6, (k) => { if (mine()) this.setSpeed(lerp(from, to, k)); }, ease.inOut);
+      if (!mine()) return true;
+      this.setSpeed(to);
+      const i = SPEEDS.findIndex((v) => Math.abs(v - to) < 0.051);
+      if (i >= 0) this._opt('speed', i);                   // one of the four printed speeds: ring it on the page too
+      return true;
+    }
+    if (name === 'fire') {
+      this.fire('book');
+      const s = this.shot;
+      for (let t = 0; t < 6 && mine() && this.shot === s && !s.over && !s.turned; t += 0.05) await wait(0.05);
+      return true;
+    }
+    return false;
   }
 
   /** "At 7.9 kilometres a second...": make sure the circular shot is in the air while it is explained. */

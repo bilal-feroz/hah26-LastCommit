@@ -6,7 +6,7 @@ import { Figure, V } from '../engine/figure.js';
 import { plate, box, cyl, ball, lathe, rbox, Arrow, decal, wordCanvas } from '../engine/parts.js';
 import { COLORS } from '../engine/ink.js';
 import { SERIF } from '../engine/type.js';
-import { clamp, rad, deg, sig, wait } from '../engine/util.js';
+import { clamp, lerp, rad, deg, sig, wait, tween, ease } from '../engine/util.js';
 import { pose } from '../engine/camera.js';
 
 const G = 9.8;
@@ -96,6 +96,7 @@ class ProjectileFigure extends Figure {
     const grip = this.handle(this.barrel, 0.09, [0.12, 0, 0]);
     this.drag(grip, {
       plane: 'xy', hint: 0.1,
+      onStart: () => { this._act = (this._act || 0) + 1; },      // the reader has the barrel: the book lets go of it
       onMove: (p) => { this.setAngle(Math.atan2(p.y - Y0, p.x - X0)); },
       onTap: () => this.fire(),
     });
@@ -125,11 +126,12 @@ class ProjectileFigure extends Figure {
 
   setOption(id, i) { super.setOption(id, i); this.notesChanged(); }
 
-  fire() {
+  /** `book` marks a shot the book fires itself (narration, the tutor's commands): a demonstration, not the reader's try. */
+  fire(book = false) {
     if (this.flight) return;
     const th = this.angle, u = this.u;
     this.env.sound?.('launch');
-    this.flight = { t: 0, th, u, vx: u * Math.cos(th), vy: u * Math.sin(th), pts: [], nextDot: 0, landed: false };
+    this.flight = { t: 0, th, u, vx: u * Math.cos(th), vy: u * Math.sin(th), pts: [], nextDot: 0, landed: false, book: book === true };
     this.dots.count = 0;
     this.cupGlow.visible = false;
     this.inFade.base = 0; this.inFade.mat.opacity = 0;
@@ -139,7 +141,7 @@ class ProjectileFigure extends Figure {
 
   onLive() {
     this.restBall();
-    this._auto = wait(0.5).then(() => { if (this.live && !this.shots.length) this.fire(); });
+    this._auto = wait(0.5).then(() => { if (this.live && !this.shots.length && !this._byBook) this.fire(); });
   }
 
   ground(x) {
@@ -150,7 +152,7 @@ class ProjectileFigure extends Figure {
 
   update(dt) {
     this.knob.position.x += (-0.125 - this.knob.position.x) * Math.min(1, dt * 8);
-    if (this._showing && !this.flight && !this._staging && (this._gap -= dt) <= 0) this.fire();
+    if (this._showing && !this.flight && !this._staging && (this._gap -= dt) <= 0) this.fire(true);
     const f = this.flight;
     if (!f) { this.vx.set(V(0, 0, 0), V(0, 0, 0)); this.vy.set(V(0, 0, 0), V(0, 0, 0)); return; }
     f.t += dt * SLOW;
@@ -189,7 +191,7 @@ class ProjectileFigure extends Figure {
     // the flight becomes a dashed ink arc; only the last few stay on the page
     const ghost = this.line(f.pts.map((p) => p.clone()), { dashed: true, dash: 0.016, gap: 0.014, width: 1.2, opacity: 0.55 });
     const tag = this.text(`${Math.round(deg(f.th))}°`, [x, floor + 0.062, 0.02], { h: 0.058, weight: 600 });
-    this.shots.push({ th: f.th, u: f.u, R, level, ghost, tag });
+    this.shots.push({ th: f.th, u: f.u, R, level, ghost, tag, book: f.book });
     if (this.shots.length > 4) {
       const old = this.shots.shift();
       old.ghost.removeFromParent(); old.tag.removeFromParent();
@@ -207,12 +209,64 @@ class ProjectileFigure extends Figure {
       this.pulse([this.cupX, TOP + 0.03, 0], { size: 0.26, color: '#c8961e', dur: 0.7 });
       this.inFade.base = 1; this.inFade.mat.opacity = 1;
       this.env.sound?.('chime');
-      if (f.th < rad(45)) this.sunk.low = true; else this.sunk.high = true;
-      if (this.sunk.low && this.sunk.high) this.done();
+      // the challenge is the reader's to win: a shot the book fired lands in the cup but does not count
+      if (!f.book) {
+        if (f.th < rad(45)) this.sunk.low = true; else this.sunk.high = true;
+        if (this.sunk.low && this.sunk.high) this.done();
+      }
     }
     // two shots at the same speed whose angles add to 90 degrees: the comparison the question asks about
-    const twin = this.shots.slice(0, -1).find((s) => s.u === f.u && Math.abs(deg(s.th) + deg(f.th) - 90) < 3.5 && Math.abs(deg(s.th) - deg(f.th)) > 12);
+    // (both must be the reader's own: the book's shots never pair with them)
+    const twin = !f.book && this.shots.slice(0, -1).find((s) => !s.book && s.u === f.u && Math.abs(deg(s.th) + deg(f.th) - 90) < 3.5 && Math.abs(deg(s.th) - deg(f.th)) > 12);
     if (twin) this.ran('pair-30-60');
+  }
+
+  // ------------------------------------------------------------------ for the book's tutor (src/ai/actions.js)
+  _opt(id, i) { if (this.env.setOption) this.env.setOption(id, i); else this.setOption(id, i); }
+
+  /** The figure's live numbers, in the words the tutor is given. */
+  snapshot() {
+    const last = this.last;
+    return {
+      angle_deg: Math.round(deg(this.angle)),
+      speed_m_s: this.u,
+      last_range_m: last ? Number(last.R.toFixed(2)) : null,
+      last_angle_deg: last ? Math.round(deg(last.th)) : null,
+      last_speed_m_s: last ? last.u : null,
+    };
+  }
+
+  /**
+   * One command from the tutor: 'aim' (degrees), 'speed' (0, 1 or 2) or 'fire'. Resolves when it has been
+   * carried out. What the book does here is a demonstration: its shots are tagged, so they can neither
+   * win the challenge nor count as the reader's own experiment.
+   */
+  async act(name, value) {
+    this.cue('yours');
+    if (!this.live) return false;
+    this._byBook = true;                                   // also calls off the greeting shot
+    const tok = (this._act = (this._act || 0) + 1);
+    const mine = () => this.live && tok === this._act;
+    const landed = async () => { for (let t = 0; t < 6 && this.flight && mine(); t += 0.05) await wait(0.05); };
+    if (name === 'aim') {
+      const from = this.angle, to = rad(clamp(Number(value) || 45, 5, 85));
+      await tween(0.5, (k) => { if (mine()) this.setAngle(lerp(from, to, k)); }, ease.inOut);
+      return true;
+    }
+    if (name === 'speed') {
+      this._opt('speed', clamp(Math.round(Number(value)) || 0, 0, SPEEDS.length - 1));
+      await wait(0.3);
+      return true;
+    }
+    if (name === 'fire') {
+      await landed();                                      // one ball at a time
+      if (!mine()) return true;
+      this.fire(true);
+      await landed();
+      await wait(0.25);
+      return true;
+    }
+    return false;
   }
 
   /** The tutor's counter-experiment: fire 30 degrees, then 60, and let them land together. */
