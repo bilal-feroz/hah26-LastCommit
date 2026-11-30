@@ -6,12 +6,13 @@ import './style.css';
 import * as THREE from 'three';
 import { Pipeline } from './engine/pipeline.js';
 import { buildStage } from './engine/stage.js';
-import { Book } from './engine/book.js';
+import { Book, PW, PH } from './engine/book.js';
 import { CameraRig, pose } from './engine/camera.js';
-import { updateTweens, tween, wait, ease, clamp } from './engine/util.js';
+import { updateTweens, tween, wait, ease, clamp, lerp } from './engine/util.js';
+import { inkU } from './engine/ink.js';
 import { loadFonts, hand, ACCENT } from './engine/type.js';
 import {
-  PGW, PGH, FIG_TEXT_Y, lessonLeft, lessonRight, frontLeft, frontRight, quizLeft, reportRight, flapFace,
+  PGW, PGH, FIG_TEXT_Y, PRINT_ALPHA, lessonLeft, lessonRight, frontLeft, frontRight, quizLeft, reportRight, flapFace,
 } from './engine/pages.js';
 import { Flap, HandNote, Stamp, stampCanvas } from './engine/widgets.js';
 import { sound, unlock } from './engine/audio.js';
@@ -39,6 +40,7 @@ const book = new Book(pipe.renderer, N);
 scene.add(book.group);
 
 const FIG_AT = [0.775, -0.37];         // where a figure stands on the right-hand page (x, z)
+const INK_ALPHA = 0.94;                // fresh ink; printed drawings are paler (PRINT_ALPHA)
 const POSE = {
   lamp: pose([-0.5, 1.5, -2.55], 2.7, 0.5, 0.08),
   closed: pose([0.75, 0.3, 0.05], 3.7, -0.22, 0.78),
@@ -67,9 +69,47 @@ const quiz = { item: null, choice: null, index: 0, answered: 0, left: 0, tag: ''
 
 // ------------------------------------------------------------------------------------------
 // pages: rendered on demand, kept only for the spreads next to the open one
+//
+// A lesson page is drawn in one of three states:
+//   'rest'  not the open spread: flap, pencil notes, stamp and the figure's printed drawing are in the image
+//   'pen'   open, figure not yet standing: the right-hand page still carries the printed drawing
+//   'live'  open, figure standing: moving parts are real objects and the paper under the figure is bare
 // ------------------------------------------------------------------------------------------
 const cache = new Map();
+const prints = new Map();
 const maxAniso = pipe.renderer.capabilities.getMaxAnisotropy();
+
+/** Print every figure once, flat and from straight above, exactly as the pen will later draw it. */
+function makePrints() {
+  const W = 1024, H = Math.round((W * PH) / PW);
+  const cam = new THREE.OrthographicCamera(-PW / 2, PW / 2, PH / 2, -PH / 2, 0.1, 20);
+  cam.up.set(0, 0, -1);
+  cam.position.set(PW / 2, 6, 0);
+  cam.lookAt(PW / 2, 0, 0);
+  for (const L of lessons) {
+    const fig = new L.Figure({ report: env.report });       // a silent copy, only for the printer
+    fig.build();
+    fig.bakePen();
+    scene.add(fig.root);
+    fig.place(FIG_AT[0], 0.2, FIG_AT[1]);
+    inkU.uPen.value = 1.05; inkU.uFill.value = 0;
+    const px = pipe.printInk(scene, cam, W, H, 1.5);
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const g = c.getContext('2d'), img = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) {
+      const src = (H - 1 - y) * W * 4, dst = y * W * 4;
+      for (let x = 0; x < W; x++) {
+        const i = dst + x * 4;
+        img.data[i] = 28; img.data[i + 1] = 36; img.data[i + 2] = 51; img.data[i + 3] = px[src + x * 4 + 3];
+      }
+    }
+    g.putImageData(img, 0, 0);
+    prints.set(L.id, c);
+    fig.dispose();
+  }
+  pipe.donePrinting();
+}
 
 /** When a spread is not the open one, its moving parts are printed into the page image. */
 function bake(L, side, r) {
@@ -85,29 +125,31 @@ function bake(L, side, r) {
   }
 }
 
-function renderPage(s, side, live) {
+function renderPage(s, side, state) {
   if (s === 0) return side === 'L' ? frontLeft() : frontRight(lessons, QUIZ * 2);
   if (s === QUIZ) return side === 'L' ? quizLeft(quiz, s * 2) : reportRight(tutor.report(), lessons, s * 2 + 1);
   const L = lessons[s - 1];
-  const r = side === 'L' ? lessonLeft(L, getPredict(L.id), st[L.id], s * 2) : lessonRight(L, st[L.id], s * 2 + 1);
-  if (!live) bake(L, side, r);
+  const r = side === 'L'
+    ? lessonLeft(L, getPredict(L.id), st[L.id], s * 2)
+    : lessonRight(L, st[L.id], s * 2 + 1, state === 'live' ? null : prints.get(L.id));
+  if (state === 'rest') bake(L, side, r);
   return r;
 }
 
-function page(s, side, live = false, force = false) {
+function page(s, side, state = 'rest', force = false) {
   const key = side + s;
   let e = cache.get(key);
   if (!e) {
-    const r = renderPage(s, side, live);
+    const r = renderPage(s, side, state);
     const tex = new THREE.CanvasTexture(r.canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = maxAniso;
-    e = { tex, regions: r.regions, meta: r, live };
+    e = { tex, regions: r.regions, meta: r, state };
     cache.set(key, e);
-  } else if (force || e.live !== live) {
-    const r = renderPage(s, side, live);
+  } else if (force || e.state !== state) {
+    const r = renderPage(s, side, state);
     e.tex.image = r.canvas; e.tex.needsUpdate = true;
-    e.regions = r.regions; e.meta = r; e.live = live;
+    e.regions = r.regions; e.meta = r; e.state = state;
   }
   return e;
 }
@@ -127,11 +169,16 @@ let busy = true;
 let mode = 'spread';
 let holdFig = 0;
 let time = 0;
+let nudged = 0;
 
 const env = {
   sound,
   report: () => tutor.report(),
-  onLift: () => { holdFig = time + 2.6; setMode('figure'); },
+  onLift: () => {
+    // the drawing leaves the paper: from here on the page under the figure is bare
+    if (kit.lesson) { kit.rState = 'live'; page(cur, 'R', 'live'); }
+    holdFig = time + 2.6; setMode('figure');
+  },
   onNotes: () => { kit.notesDirty = true; },
   onExperiment: (key) => {
     if (!kit.lesson) return;
@@ -152,12 +199,13 @@ const env = {
 
 function enter(s, { quick = false } = {}) {
   cur = s;
-  const eL = page(s, 'L', true), eR = page(s, 'R', true);
+  const lesson = s > 0 && s < QUIZ;
+  const eL = page(s, 'L', 'live'), eR = page(s, 'R', lesson ? 'pen' : 'live');
   book.setPage('L', eL.tex); book.setPage('R', eR.tex);
-  kit = { s };
+  kit = { s, rState: lesson ? 'pen' : 'live' };
   const yL = book.topY('L'), yR = book.topY('R');
   let fig = null;
-  if (s > 0 && s < QUIZ) {
+  if (lesson) {
     const L = (kit.lesson = lessons[s - 1]), S = st[L.id];
     kit.flap = new Flap('L', eL.meta.flap, yL);
     if (S.lifted) kit.flap.shape(1);
@@ -172,7 +220,7 @@ function enter(s, { quick = false } = {}) {
     for (const [id, v] of Object.entries(S.options)) fig.setOption(id, v);
   } else if (s === QUIZ) {
     if (!quiz.item && quiz.choice === null) loadQuestion();
-    page(s, 'L', true, true);
+    page(s, 'L', 'live', true);
     fig = new ReportFigure(env);
     fig.build();
   }
@@ -181,6 +229,7 @@ function enter(s, { quick = false } = {}) {
     scene.add(fig.root);
     fig.place(FIG_AT[0], yR + 0.002, FIG_AT[1]);
     kit.figure = fig;
+    pipe.inkAlpha = INK_ALPHA;
     fig.reveal({ quick });
   }
   refreshNote(false);
@@ -191,13 +240,20 @@ function enter(s, { quick = false } = {}) {
 async function leave() {
   hideCard();
   setMode('spread');
-  if (kit.figure) { await kit.figure.retract(); kit.figure.dispose(); }
+  if (kit.figure) {
+    // the figure sinks back into the paper and its lines pale to the weight of print
+    const a0 = pipe.inkAlpha, a1 = kit.lesson ? PRINT_ALPHA : 0;
+    const pale = tween(0.32, (k) => { pipe.inkAlpha = lerp(a0, a1, k); }, ease.in);
+    await kit.figure.retract();
+    await pale;
+  }
   if (kit.lesson) {
     const S = st[kit.lesson.id];
     S.notes = kit.notes.lines.slice();
     S.tnote = kit.tnote.lines.map((l) => (typeof l === 'string' ? { t: l } : l));
   }
-  page(cur, 'L', false, true); page(cur, 'R', false, true);
+  page(cur, 'L', 'rest', true); page(cur, 'R', 'rest', true);
+  kit.figure?.dispose();
   for (const w of [kit.flap, kit.notes, kit.stamp, kit.tnote]) w?.dispose();
   kit = {};
 }
@@ -221,12 +277,20 @@ async function goTo(target, after) {
   enter(target);
   busy = false;
   after?.();
+  // arrow keys pressed while the leaf was still in the air
+  if (nudged) { const n = nudged; nudged = 0; goTo(cur + n); }
+}
+
+/** One page forward or back; presses during a turn are remembered, not lost. */
+function nudge(dir) {
+  if (busy) { if (book.open > 0.99) nudged = clamp(nudged + dir, -3, 3); return; }
+  goTo(cur + dir);
 }
 
 // ------------------------------------------------------------------------------------------
 // what the reader can do on a page
 // ------------------------------------------------------------------------------------------
-function redraw(side) { page(cur, side, true, true); }
+function redraw(side) { page(cur, side, side === 'L' ? 'live' : kit.rState || 'live', true); }
 
 function choose(i) {
   const L = kit.lesson, S = st[L.id];
@@ -317,7 +381,7 @@ function clickRegion(r) {
       if (L) goTo(L.n, () => { if (r.stage) wait(3.2).then(() => { if (kit.lesson?.id === L.id) { holdFig = time + 6; setMode('figure'); kit.figure?.stage(r.stage); } }); });
       return;
     }
-    case 'turn': return goTo(cur + r.dir);
+    case 'turn': return nudge(r.dir);
     default:
   }
 }
@@ -338,8 +402,8 @@ ui.innerHTML = `
   <div id="card"></div>`;
 document.body.classList.add('hidden-ui');
 const $ = (id) => document.getElementById(id);
-$('prev').onclick = () => goTo(cur - 1);
-$('next').onclick = () => goTo(cur + 1);
+$('prev').onclick = () => nudge(-1);
+$('next').onclick = () => nudge(1);
 $('where').onclick = () => goTo(0);
 $('meter').onclick = () => goTo(QUIZ);
 
@@ -501,8 +565,8 @@ canvas.addEventListener('pointerup', (e) => {
 canvas.addEventListener('pointerleave', () => { pointer.zone = 'desk'; hideCard(); });
 
 addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowRight' || e.key === 'PageDown') goTo(cur + 1);
-  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') goTo(cur - 1);
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') nudge(1);
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') nudge(-1);
   else if (e.key === 'Home') goTo(0);
   else if (e.key === 'End') goTo(QUIZ);
   else if (e.key === 'Escape') { holdFig = 0; setMode('spread'); }
@@ -564,6 +628,7 @@ function begin(fresh) {
 
 async function boot() {
   await loadFonts();
+  makePrints();
   const start = params.has('s') ? clamp(Number(params.get('s')) || 0, 0, N - 1) : null;
   cur = start ?? 0;
   book.setSpread(cur);
