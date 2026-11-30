@@ -104,6 +104,8 @@ class ProjectileFigure extends Figure {
 
   get u() { return SPEEDS[this.options.speed]; }
 
+  primary() { this.fire(); }
+
   setAngle(a) {
     this.angle = clamp(a, rad(5), rad(85));
     this.barrel.rotation.z = this.angle;

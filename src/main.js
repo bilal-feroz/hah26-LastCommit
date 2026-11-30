@@ -506,7 +506,7 @@ addEventListener('keydown', (e) => {
   else if (e.key === 'Home') goTo(0);
   else if (e.key === 'End') goTo(QUIZ);
   else if (e.key === 'Escape') { holdFig = 0; setMode('spread'); }
-  else if (e.key === ' ' || e.key === 'Enter') { kit.figure?.fire?.(); e.preventDefault(); }
+  else if (e.key === ' ' || e.key === 'Enter') { if (kit.figure?.live) kit.figure.primary?.(); e.preventDefault(); }
 });
 
 // ------------------------------------------------------------------------------------------
@@ -635,4 +635,4 @@ async function run(seconds, dt = 1 / 60) {
 boot().then(() => requestAnimationFrame(frame));
 
 // handy while building and for the demo
-window.__prayog = { scene, book, rig, stage, pipe, tutor, goTo, POSE, run, setMode, pointer, get kit() { return kit; }, get cur() { return cur; } };
+window.__prayog = { scene, book, rig, stage, pipe, tutor, goTo, POSE, run, setMode, pointer, canvas, THREE, get kit() { return kit; }, get cur() { return cur; } };
