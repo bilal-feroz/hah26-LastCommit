@@ -10,7 +10,9 @@ the paper as a 3D ink model you can drag, tap and break. Before you touch it, th
 predict what will happen. A voice explains each figure the first time it stands up, and the figure
 acts out what is being said. From your answers the book builds a probabilistic model of what you know and
 which specific wrong ideas you hold, and it uses that model to choose what to say to you, which
-experiment to send you back to, and which question to ask next.
+experiment to send you back to, and which question to ask next. Tick an answer and the book pencils
+its reply beside it on the spot. Ask it a question about the page and it answers in handwriting,
+and where it can it makes the figure run the experiment that settles it.
 
 ![One spread of the book: a wrong prediction, the lifted flap, the live figure and the tutor's pencilled note](docs/screenshots/spread.jpg)
 
@@ -46,13 +48,18 @@ misunderstandings from a stack of marked answers.
 One page, one idea, one experiment, in the order that the research says works:
 
 1. **Predict.** Each lesson opens with a question whose wrong answers are the known misconceptions.
-   The flap that hides the explanation will not lift until you commit.
+   Tick one and the book answers at once, in pencil, under the options: "Good job!" and what to
+   notice, or "Not quite.", the right answer, why yours was tempting, and what to try. The flap
+   that hides the full explanation will not lift until you commit.
 2. **Touch the drawing.** The figure on the right-hand page is a live simulation with real
    numbers. A narrator says what it is while it demonstrates itself, then hands it to you. The
    margin fills with pencilled working that updates as you drag.
 3. **Lift the flap.** Now read why. The tutor writes a note under the figure that names the idea
    you seem to hold and offers to *show you*: it runs the one experiment that contradicts it.
-4. **Check yourself.** The last spread is an adaptive quiz and a report. Each question is the one
+4. **Ask.** A line at the bottom of the page takes one question about it. The answer comes back on
+   a slip of paper, and when showing beats telling the figure performs it: ask whether 30° and
+   60° land together and the launcher fires both.
+5. **Check yourself.** The last spread is an adaptive quiz and a report. Each question is the one
    the model expects to learn the most from. A 3D bar chart of your mastery moves as you answer.
 
 ### The six lessons
@@ -90,17 +97,22 @@ src/
     figure.js        base class for a figure: pen-drawn entrance, lift-off, callouts, drag/tap
     parts.js         shared parts: plate, wires, bead streams, vector arrows, dials
     widgets.js       answer flap that rolls up, self-writing pencil notes, rubber stamp
-    camera.js        camera rig that glides between poses
+    camera.js        camera rig: glides between poses, or follows the reader's own scroll and drag
     audio.js         every sound effect, synthesised with WebAudio
     voice.js         the narration: what is said, when each line starts, and the cues the figures act on
   check.js           the physics self-check behind ?check=1
-  lessons/           one file per lesson: its text, its apparatus, its physics
+  lessons/           one file per lesson: its text, its apparatus, its physics, the commands it obeys
+  ai/
+    actions.js       what the AI tutor may ask each figure to do, and what its readings mean (pure data)
+    client.js        the browser's side of the tutor: sends a few numbers, holds no key
   tutor/             the AI / data component (pure JS, no DOM, no network)
     bkt.js           Bayesian Knowledge Tracing
     misconceptions.js catalogue of 18 wrong ideas and the Bayes update on each
     items.js         item bank: 6 predictions + 18 quiz items, every distractor tagged
     engine.js        Tutor: observe -> beliefs -> note, next question, report
     sim.js           simulated learners with known ground truth
+server/tutor.js      the AI tutor's server side: the only place the Claude key is read, every prompt, every limit
+api/tutor.js         the Vercel function that exposes it at /api/tutor
 public/voice/        seven recorded narration clips (mp3)
 tests/               unit tests and the evaluation study
 ```
@@ -123,7 +135,11 @@ How the picture is made:
   page the pen re-inks that drawing and it stands up; when you leave, it sinks back into print.
 - **Attention.** The camera pushes in on the figure while the pointer is on it, and eases back to
   the spread for the text.
-- **A reading glass.** Hold the pointer over any text and a brass-rimmed glass comes down over it.
+- **The reader's own camera.** Scroll to come closer (towards whatever is under the pointer), drag
+  to look around the desk, right-drag to slide across it, double-click to hand the camera back.
+  While the reader holds it the book stops moving it.
+- **A reading glass.** Right-click and a long bar of glass in a brass frame follows the pointer over
+  the text; right-click again to put it away.
   It is not a zoomed copy of the frame: the scene is rendered a second time through a camera that
   sees only the patch under the glass, so the words inside are sharp at twice the size, and the
   flap, the pencil notes and the lamp light are all still there.
@@ -140,6 +156,11 @@ How the picture is made:
   for a turn are sent to the GPU before the leaf starts to move.
 
 ## 3. The AI / data component
+
+There are two pieces, and they are kept apart on purpose. A small probabilistic model decides what
+the reader knows; a language model is only ever given the pencil.
+
+### 3a. A model of the reader
 
 **What it is.** A learner model that runs in the browser and is updated by everything the reader
 does (`src/tutor/`). It has three parts.
@@ -167,13 +188,13 @@ does (`src/tutor/`). It has three parts.
 **Why this and not a chatbot.** The decisions the book has to make are small and specific: which
 of eighteen wrong ideas does this reader hold, and which of six experiments will fix it. A
 probabilistic model answers exactly that, every number in it can be explained to a teacher, it
-needs no network and no API key, and the reader's data never leaves the device (it is kept in
-`localStorage`; "start as a new reader" erases it). It is central rather than cosmetic: without it
-there is no margin note, no counter-experiment, no question order and no report.
+needs no network and no API key, and it is kept on the device (in `localStorage`; "start as a new
+reader" erases it). It is central rather than cosmetic: without it there is no margin note, no
+counter-experiment, no question order and no report.
 
 **How we tested it.**
 
-*Unit tests* (`npm test`, 25 tests): BKT updates against hand-computed values, monotonicity,
+*Unit tests* (`npm test`, 25 of its 39 tests): BKT updates against hand-computed values, monotonicity,
 entropy and information-gain sanity, the odds update, item-bank integrity (every wrong option
 tagged, every tag known), and end-to-end behaviour (a wrong prediction flags the right
 misconception and stages the right experiment; the counter-experiment and correct answers clear
@@ -226,6 +247,57 @@ Misconception detection at belief > 0.5: recall 0.805, precision 0.311 against a
 - The parameters (prior 0.25, slip 0.1, the likelihood ratios, the misconception priors of 0.2 to
   0.3) are our assumptions, not fitted values. Fitting them to real response logs is the next step.
 
+### 3b. A language model with the pencil, and nothing else
+
+**What it is.** Two things in the book are written by Claude (`claude-opus-5-5`, through the
+Claude API), in the book's handwriting:
+
+1. **The reply to an answer.** When a prediction or a quiz question is answered, the book writes
+   "Good job!" or "Not quite." itself, instantly, and the model adds one sentence: for a wrong
+   answer the right one, what made the wrong one tempting, and one thing to try on the figure.
+   It is told which option was ticked, the answer key, the misconception that option is tagged
+   with, and the figure's live readings.
+2. **Ask the book.** One question about the open page. The model answers in at most 45 words and
+   may return up to six steps for the figure to perform (`aim 30`, `fire`, `aim 60`, `fire`),
+   chosen from a fixed list per lesson (`src/ai/actions.js`). It is also told which misconception
+   the learner model currently suspects, so the answer can meet the reader where they are.
+
+**Why a language model here, and only here.** Explaining why *this* wrong answer is tempting, in
+one sentence, about *this* figure's current numbers, is a writing job, and so is answering a
+question nobody anticipated. Deciding what the reader has mastered is not: that stays with the
+model in 3a, which is small, explainable and tested against a known truth. The language model
+never sees or changes those probabilities, and a step it sends to the figure is never counted as
+the reader's own experiment.
+
+**It is not a free chatbot.** The browser can make exactly two kinds of request and cannot write
+the prompt for either: the server builds it from the book's own item bank and lesson sheets.
+The only free text is the question (240 characters, passed as quoted data). The model must first
+label what the question is about; anything that is not this page, this book or physics is answered
+with one fixed line written in our code, not by the model.
+
+**The key.** The Claude API key exists in one place, the server function's environment
+(`ANTHROPIC_API_KEY`). It is not in this repository, not in the built site, and never reaches the
+browser. The function accepts requests only from its own origin, limits each visitor to 40
+requests in five minutes, caps the whole deployment per hour, caps the length of every reply, and
+drops any step a figure does not have. Without a key, or without a network, the book says so to
+nobody: it falls back to its own prepared reply for each answer and hides the ask line.
+
+**What leaves the device.** Only when the tutor is used, and only this: which lesson, which
+question and option, the figure's readings (a handful of numbers), a typed question, and the id of
+a suspected misconception. No name, no account, no history.
+
+**How we tested it.** `npm test` runs 14 tests of the server function against a stand-in for the
+API (`tests/server.test.js`): malformed and unknown requests never reach the API; a request from
+another origin is refused; the prompt carries the answer key and the right verdict; markdown and
+stray openers are stripped from replies; steps the figure does not have are dropped and values
+are clamped to their limits; an off-topic question gets the fixed line even if the model wrote an
+answer; a reply that is not the JSON asked for is not passed on; the forty-first request in five
+minutes is refused. The figures' commands were run headlessly (90 checks) to confirm that nothing
+the book does to a figure is ever recorded as the reader's experiment or completes a challenge.
+What is not measured yet: the quality of the model's sentences. They are constrained by the
+answer key and kept to one sentence precisely because we could not evaluate them at scale in a
+weekend; the next step is a graded set of replies per misconception.
+
 ### Are the simulations right?
 
 A figure that looks right and computes wrong would teach the misconception it is meant to cure, so
@@ -260,8 +332,8 @@ been capped, which broke its proportionality to speed and to the number of turns
 
 ## 4. Running it
 
-The quickest way is the hosted copy: https://hah26-lastcommit.vercel.app (a static build of this
-repository, deployed on Vercel). To run it yourself:
+The quickest way is the hosted copy: https://hah26-lastcommit.vercel.app (this repository,
+deployed on Vercel, with the AI tutor's key set there). To run it yourself:
 
 Requirements: Node.js 20 or newer and a browser with WebGL 2 (any recent Chrome, Edge, Firefox or
 Safari).
@@ -274,10 +346,16 @@ npm run dev        # then open http://localhost:5173
 ```bash
 npm run build      # static site in dist/, can be served from any folder
 npm run preview    # serve the built site locally
-npm test           # 25 unit tests for the tutor
+npm test           # 39 unit tests: the learner model and the AI tutor's server function
 npm run eval       # the evaluation study above
 npm run deck       # rebuild pitch/Prayog-pitch.pdf from pitch/deck.html (needs Chrome or Edge)
 ```
+
+The AI tutor is optional. To switch it on locally, put a Claude API key in a file named
+`.env.local` in the project folder (git ignores it) as `ANTHROPIC_API_KEY=...` and restart
+`npm run dev`; on Vercel, add the same variable under Project → Settings → Environment Variables.
+`TUTOR_MODEL` overrides the model. Never commit a key. Without one everything else works and the
+book uses its own prepared replies.
 
 Using the book:
 
@@ -286,16 +364,21 @@ Using the book:
   `Home` is the contents page, `End` is the quiz and report.
 - **Hover the figure** and the camera moves in. Drag anything ringed with a dashed circle. `Space`
   performs the figure's main action. `Esc` steps back to the whole spread.
-- **Hold the pointer over any text** and a reading glass magnifies it. Click the left page to
+- **Move the camera yourself:** scroll to zoom, drag to look around, right-drag to slide,
+  double-click (or `Esc`, or *Reset view*) to put it back. The `?` at the bottom left lists these.
+- **Right-click** for the reading glass; right-click again to put it away. Click the left page to
   bring it closer.
-- **The voice** speaks the first time each figure stands up. `M`, or the speaker button at the
-  bottom, turns it off and on (useful while you are presenting); switching it back on replays the
+- **Tick an answer** and the book replies beside it. **Ask the book** (bottom right, or press `/`)
+  takes a question about the page; the three suggestions under it are a good start.
+- **The voice** speaks the first time each figure stands up. `M`, or the *Voice on / Voice off*
+  switch at the top left, turns it off and on (useful while you are presenting); switching it back on replays the
   current figure. Add `?voice=0` to the address to open with it off.
 - Add `?s=3` to the address to open straight at spread 3 (useful mid-demo).
 - Add `?check=1` to run the physics self-check described above.
 
-No account, no server, no API key. Nothing is sent anywhere: the narration is seven audio files
-served with the page, not a call to a speech service.
+No account. The learner model and everything you do stay in the browser; the narration is seven
+audio files served with the page. The one thing that talks to a server is the AI tutor, and what
+it sends is listed in section 3b.
 
 ## 5. Datasets, models, libraries and APIs
 
@@ -307,12 +390,15 @@ served with the page, not a call to a speech service.
 | [Caveat](https://github.com/googlefonts/caveat) (via `@fontsource-variable/caveat`) | pencil handwriting | SIL Open Font License 1.1, © The Caveat Project Authors |
 | Khronos PBR Neutral tone mapper | final tone mapping (formula re-implemented in `pipeline.js`) | published by the Khronos Group |
 | Bayesian Knowledge Tracing | the mastery model (implemented from the paper in `bkt.js`) | Corbett & Anderson, 1995 [2] |
+| [Claude API](https://www.anthropic.com/api) (Anthropic), model `claude-opus-5-5` | the pencilled reply to an answer, and "Ask the book" | commercial API, used with the team's own key under Anthropic's terms |
+| [`@anthropic-ai/sdk`](https://github.com/anthropics/anthropic-sdk-typescript) 1.15.0 | calling the Claude API from the server function | Apache-2.0, © Anthropic |
 | [ElevenLabs](https://elevenlabs.io) text-to-speech, voice "Alice", model Eleven v4 | the narration: seven clips generated once, during the event, from scripts we wrote (the text is in `src/engine/voice.js`) | generated on the team's ElevenLabs account and used under its terms; credited here |
 
 - **Datasets:** none external. The evaluation uses simulated learners generated by
   `src/tutor/sim.js`; the generator and its parameters are in the repository.
-- **Pretrained models and external APIs:** ElevenLabs text-to-speech was used once, offline, to
-  record the narration. The running book calls no API and loads no model.
+- **Pretrained models and external APIs:** Claude (Anthropic) at run time, through our own server
+  function, for the two things described in section 3b. ElevenLabs text-to-speech was used once,
+  offline, to record the narration. Nothing else is called and no model is loaded in the browser.
 - **Images and 3D models:** none. The wood, paper, cover and figures are generated in code at run
   time.
 - **Audio:** the seven narration clips in `public/voice` (about 2.9 MB, synthetic voice, see
@@ -341,4 +427,6 @@ knowledge", *User Modeling and User-Adapted Interaction* 4, 253 (1995).
 - A teacher's view: the same model, aggregated over a class, to show which misconception to
   address tomorrow morning.
 - Fit the model's parameters to real response logs and repeat the evaluation with students.
+- Grade the language model's replies: a fixed set of answers per misconception, scored by teachers.
+- Let a typed "why did you pick that?" become evidence for the learner model.
 - Hindi and Arabic editions of the text; the figures need no translation.
