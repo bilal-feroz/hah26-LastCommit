@@ -1,0 +1,269 @@
+// Frame pipeline: lit scene -> ink G-buffer -> bloom -> composite.
+// The compositor is where the drawing happens: it finds outlines in the G-buffer and inks them,
+// adds the glow of anything brighter than paper, then tone-maps onto the screen.
+
+import * as THREE from 'three';
+import { INK_LAYER, gBufferMaterial, inkU } from './ink.js';
+
+const FS_VERT = /* glsl */ `
+varying vec2 vUv;
+void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+const BRIGHT_FRAG = /* glsl */ `
+uniform sampler2D tSrc;
+uniform vec2 uTexel;
+uniform float uThreshold;
+varying vec2 vUv;
+void main() {
+  vec3 c = vec3(0.0);
+  c += texture2D(tSrc, vUv + uTexel * vec2(-1.0, -1.0)).rgb;
+  c += texture2D(tSrc, vUv + uTexel * vec2( 1.0, -1.0)).rgb;
+  c += texture2D(tSrc, vUv + uTexel * vec2(-1.0,  1.0)).rgb;
+  c += texture2D(tSrc, vUv + uTexel * vec2( 1.0,  1.0)).rgb;
+  c *= 0.25;
+  float peak = max(c.r, max(c.g, c.b));
+  float k = max(peak - uThreshold, 0.0) / max(peak, 1e-4);
+  gl_FragColor = vec4(min(c * k, vec3(24.0)), 1.0);
+}`;
+
+const BLUR_FRAG = /* glsl */ `
+uniform sampler2D tSrc;
+uniform vec2 uDir;
+varying vec2 vUv;
+void main() {
+  vec3 c = texture2D(tSrc, vUv).rgb * 0.227027;
+  c += texture2D(tSrc, vUv + uDir * 1.384615).rgb * 0.316216;
+  c += texture2D(tSrc, vUv - uDir * 1.384615).rgb * 0.316216;
+  c += texture2D(tSrc, vUv + uDir * 3.230769).rgb * 0.070270;
+  c += texture2D(tSrc, vUv - uDir * 3.230769).rgb * 0.070270;
+  gl_FragColor = vec4(c, 1.0);
+}`;
+
+const COPY_FRAG = /* glsl */ `
+uniform sampler2D tSrc;
+varying vec2 vUv;
+void main() { gl_FragColor = vec4(texture2D(tSrc, vUv).rgb, 1.0); }`;
+
+const COMPOSITE_FRAG = /* glsl */ `
+uniform sampler2D tColor;
+uniform sampler2D tInk;
+uniform sampler2D tBloomA;
+uniform sampler2D tBloomB;
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uLine;
+uniform float uBloom;
+uniform float uExposure;
+uniform float uVignette;
+uniform float uFade;
+uniform vec3 uInkCol;
+varying vec2 vUv;
+
+float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
+}
+vec3 octDecode(vec2 e) {
+  e = e * 2.0 - 1.0;
+  vec3 n = vec3(e, 1.0 - abs(e.x) - abs(e.y));
+  float t = max(-n.z, 0.0);
+  n.xy += vec2(n.x >= 0.0 ? -t : t, n.y >= 0.0 ? -t : t);
+  return normalize(n);
+}
+// Khronos PBR Neutral: keeps paper the colour of paper, only rolls off the highlights.
+vec3 neutral(vec3 color) {
+  const float start = 0.8 - 0.04;
+  const float desat = 0.15;
+  float x = min(color.r, min(color.g, color.b));
+  float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+  color -= offset;
+  float peak = max(color.r, max(color.g, color.b));
+  if (peak < start) return color;
+  float d = 1.0 - start;
+  float newPeak = 1.0 - d * d / (peak + d - start);
+  color *= newPeak / peak;
+  float g = 1.0 - 1.0 / (desat * (peak - newPeak) + 1.0);
+  return mix(color, vec3(newPeak), g);
+}
+vec3 toSrgb(vec3 c) {
+  c = clamp(c, 0.0, 1.0);
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+
+void main() {
+  vec2 px = 1.0 / uRes;
+  vec2 frag = vUv * uRes;
+
+  // A hand never draws a perfectly straight line: let every outline wander by a fraction of a pixel.
+  vec2 wob = (vec2(vnoise(frag / 19.0), vnoise(frag / 19.0 + 41.0)) - 0.5) * 2.2 * px;
+  vec2 uv = vUv + wob;
+  float r = uLine;
+
+  vec4 c0 = texture2D(tInk, uv);
+  vec4 a = texture2D(tInk, uv + vec2( r,  r) * px);
+  vec4 b = texture2D(tInk, uv + vec2(-r, -r) * px);
+  vec4 c = texture2D(tInk, uv + vec2(-r,  r) * px);
+  vec4 d = texture2D(tInk, uv + vec2( r, -r) * px);
+
+  // 1/z is linear across any flat surface, so its second difference is zero there and jumps at a silhouette.
+  float dz = abs(a.b + b.b - 2.0 * c0.b) + abs(c.b + d.b - 2.0 * c0.b);
+  float zref = max(max(max(a.b, b.b), max(c.b, d.b)), c0.b);
+  float eDepth = smoothstep(0.0035, 0.011, dz / max(zref, 1e-5));
+
+  vec3 na = octDecode(a.rg), nb = octDecode(b.rg), nc = octDecode(c.rg), nd = octDecode(d.rg);
+  float dn = (1.0 - dot(na, nb)) + (1.0 - dot(nc, nd));
+  float eNorm = smoothstep(0.10, 0.42, dn);
+
+  float seen = max(max(max(a.a, b.a), max(c.a, d.a)), c0.a);
+  float edge = max(eDepth, eNorm) * seen;
+  edge *= 0.84 + 0.16 * vnoise(frag / 2.6);            // slightly dry nib
+
+  vec3 col = texture2D(tColor, vUv).rgb;
+  col = mix(col, uInkCol, edge * 0.94);
+
+  vec3 bloom = texture2D(tBloomA, vUv).rgb * 0.55 + texture2D(tBloomB, vUv).rgb * 0.85;
+  col += bloom * uBloom;
+
+  vec2 q = (vUv - 0.5) * vec2(1.0, 0.86);
+  float vig = smoothstep(0.92, 0.22, length(q));
+  col *= mix(1.0 - uVignette, 1.0, vig);
+
+  col = neutral(col * uExposure);
+  col = toSrgb(col) * uFade;
+  col += (hash21(frag + fract(uTime) * 61.0) - 0.5) * 0.014;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+export class Pipeline {
+  constructor(canvas) {
+    const r = (this.renderer = new THREE.WebGLRenderer({
+      canvas, antialias: false, alpha: false, stencil: false, powerPreference: 'high-performance',
+    }));
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.shadowMap.autoUpdate = false;
+    r.setClearColor(0x000000, 1);
+    r.info.autoReset = true;
+
+    const floatOK = r.extensions.has('EXT_color_buffer_float');
+    this.scale = 1;
+    this.w = 2; this.h = 2;
+
+    const hdr = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
+    this.rtColor = new THREE.WebGLRenderTarget(2, 2, { ...hdr, depthBuffer: true, samples: 4 });
+    this.rtInk = new THREE.WebGLRenderTarget(2, 2, {
+      type: floatOK ? THREE.FloatType : THREE.HalfFloatType,
+      minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, samples: 4,
+    });
+    this.rtA = new THREE.WebGLRenderTarget(2, 2, hdr);
+    this.rtA2 = new THREE.WebGLRenderTarget(2, 2, hdr);
+    this.rtB = new THREE.WebGLRenderTarget(2, 2, hdr);
+    this.rtB2 = new THREE.WebGLRenderTarget(2, 2, hdr);
+
+    this.gMat = gBufferMaterial();
+    this.inkClear = new THREE.Color(0.5, 0.5, 0.0);
+
+    const tri = new THREE.BufferGeometry();
+    tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+    tri.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2));
+    this.fsMesh = new THREE.Mesh(tri, null);
+    this.fsMesh.frustumCulled = false;
+    this.fsScene = new THREE.Scene();
+    this.fsScene.add(this.fsMesh);
+    this.fsCam = new THREE.Camera();
+
+    const mk = (frag, uniforms) => new THREE.ShaderMaterial({ vertexShader: FS_VERT, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false });
+    this.mBright = mk(BRIGHT_FRAG, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uThreshold: { value: 1.18 } });
+    this.mBlur = mk(BLUR_FRAG, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
+    this.mCopy = mk(COPY_FRAG, { tSrc: { value: null } });
+    this.mComp = mk(COMPOSITE_FRAG, {
+      tColor: { value: this.rtColor.texture }, tInk: { value: this.rtInk.texture },
+      tBloomA: { value: this.rtA.texture }, tBloomB: { value: this.rtB.texture },
+      uRes: { value: new THREE.Vector2(2, 2) }, uTime: { value: 0 },
+      uLine: { value: 1.1 }, uBloom: { value: 1.0 }, uExposure: { value: 1.0 }, uVignette: { value: 0.42 },
+      uFade: { value: 1 }, uInkCol: inkU.uInkCol,
+    });
+
+    this._ft = 16; this._slow = 0;
+  }
+
+  get fade() { return this.mComp.uniforms.uFade.value; }
+  set fade(v) { this.mComp.uniforms.uFade.value = v; }
+
+  resize(cssW, cssH) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const budget = 3.4e6;                                   // pixels we are willing to shade per frame
+    const s = Math.min(dpr, Math.sqrt(budget / Math.max(1, cssW * cssH))) * this.scale;
+    const w = Math.max(2, Math.round(cssW * s)), h = Math.max(2, Math.round(cssH * s));
+    this.cssW = cssW; this.cssH = cssH;
+    if (w === this.w && h === this.h) return;
+    this.w = w; this.h = h;
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(w, h, false);
+    this.rtColor.setSize(w, h);
+    this.rtInk.setSize(w, h);
+    const hw = Math.max(2, w >> 1), hh = Math.max(2, h >> 1), qw = Math.max(2, w >> 2), qh = Math.max(2, h >> 2);
+    this.rtA.setSize(hw, hh); this.rtA2.setSize(hw, hh);
+    this.rtB.setSize(qw, qh); this.rtB2.setSize(qw, qh);
+    this.mComp.uniforms.uRes.value.set(w, h);
+    this.mComp.uniforms.uLine.value = Math.max(0.85, Math.min(1.6, h / 1000));
+  }
+
+  _pass(mat, target) {
+    this.fsMesh.material = mat;
+    this.renderer.setRenderTarget(target);
+    this.renderer.render(this.fsScene, this.fsCam);
+  }
+
+  _blur(src, tmp, w, h) {
+    const u = this.mBlur.uniforms;
+    u.tSrc.value = src.texture; u.uDir.value.set(1 / w, 0); this._pass(this.mBlur, tmp);
+    u.tSrc.value = tmp.texture; u.uDir.value.set(0, 1 / h); this._pass(this.mBlur, src);
+  }
+
+  render(scene, camera, time, dt) {
+    const r = this.renderer;
+
+    // 1. the lit scene
+    r.shadowMap.needsUpdate = true;
+    camera.layers.set(0);
+    r.setRenderTarget(this.rtColor);
+    r.setClearColor(0x000000, 1);
+    r.render(scene, camera);
+
+    // 2. outlines source: ink objects only, normal + depth + pen
+    const bg = scene.background;
+    scene.background = null;
+    scene.overrideMaterial = this.gMat;
+    camera.layers.set(INK_LAYER);
+    r.setRenderTarget(this.rtInk);
+    r.setClearColor(this.inkClear, 0);
+    r.render(scene, camera);
+    scene.overrideMaterial = null;
+    scene.background = bg;
+    camera.layers.set(0);
+    r.setClearColor(0x000000, 1);
+
+    // 3. bloom: everything brighter than paper, blurred at half and quarter size
+    const b = this.mBright.uniforms;
+    b.tSrc.value = this.rtColor.texture; b.uTexel.value.set(1 / this.w, 1 / this.h);
+    this._pass(this.mBright, this.rtA);
+    this._blur(this.rtA, this.rtA2, this.rtA.width, this.rtA.height);
+    this.mCopy.uniforms.tSrc.value = this.rtA.texture;
+    this._pass(this.mCopy, this.rtB);
+    this._blur(this.rtB, this.rtB2, this.rtB.width, this.rtB.height);
+    this._blur(this.rtB, this.rtB2, this.rtB.width, this.rtB.height);
+
+    // 4. ink the outlines, add the glow, tone-map to the screen
+    this.mComp.uniforms.uTime.value = time;
+    this._pass(this.mComp, null);
+
+    // Keep the book smooth on a projector laptop: if frames run long, shade fewer pixels.
+    this._ft += (dt * 1000 - this._ft) * 0.05;
+    if (this._ft > 30 && this.scale > 0.6) {
+      if (++this._slow > 90) { this.scale *= 0.86; this._slow = 0; this.resize(this.cssW, this.cssH); }
+    } else this._slow = 0;
+  }
+}
