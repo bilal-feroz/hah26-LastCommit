@@ -132,12 +132,12 @@ class LensFigure extends Figure {
     this.screen = new THREE.Group();
     this.parts.add(this.screen);
     this.rider(this.screen, 0);
-    this.ink(box(0.012, SCR_HH * 2, SCR_HW * 2), { parent: this.screen, at: [0, AXIS, 0] });
-    this.ink(cyl(0.012, SCR_HH * 2 - 0.03, 12), { parent: this.screen, at: [0.018, AXIS - 0.015, 0] });
+    this.ink(box(0.012, SCR_HH * 2, SCR_HW * 2), { parent: this.screen, at: [0.006, AXIS, 0] });   // its lit face is at x = 0
+    this.ink(cyl(0.012, SCR_HH * 2 - 0.03, 12), { parent: this.screen, at: [0.024, AXIS - 0.015, 0] });
     const lit = { depthWrite: false, side: THREE.DoubleSide };
-    this.blob = this.glow(new THREE.PlaneGeometry(1, 1), COLORS.warm, 2.4, { parent: this.screen, at: [-0.0068, AXIS, 0], rot: [0, -Math.PI / 2, 0], opacity: 0, mat: { ...lit, map: softDisc() } });
+    this.blob = this.glow(new THREE.PlaneGeometry(1, 1), COLORS.warm, 2.4, { parent: this.screen, at: [-0.001, AXIS, 0], rot: [0, -Math.PI / 2, 0], opacity: 0, mat: { ...lit, map: softDisc() } });
     this.blobFade = this.fades[this.fades.length - 1];
-    this.image = this.glow(flameShape(), COLORS.warm, 3.4, { parent: this.screen, at: [-0.008, AXIS, 0], rot: [0, -Math.PI / 2, 0], opacity: 0, mat: lit });
+    this.image = this.glow(flameShape(), COLORS.warm, 3.4, { parent: this.screen, at: [-0.002, AXIS, 0], rot: [0, -Math.PI / 2, 0], opacity: 0, mat: lit });
     this.imageFade = this.fades[this.fades.length - 1];
     this.focusText = this.text('sharp', [0, 0.06, 0.115], { parent: this.screen, h: 0.062, weight: 700 });
     this.sizeText = this.text('same size!', [0, AXIS + SCR_HH + 0.05, 0], { parent: this.screen, h: 0.07, weight: 700, color: '#a23b2a', opacity: 0 });
@@ -168,7 +168,7 @@ class LensFigure extends Figure {
     this.tag(1, this.candle, [0, 0.2, 0.022], [-0.065, -0.02, 0.17]);
     this.callout(2, [LENS_X, AXIS + RL + 0.017, 0], [0.09, 0.085, 0]);
     this.callout(3, [X_CARD, CARD_HI + 0.012, Z_POST], [-0.11, 0.05, 0]);
-    this.tag(4, this.screen, [-0.0065, AXIS + 0.1, SCR_HW - 0.012], [0.04, 0.03, 0.11]);
+    this.tag(4, this.screen, [-0.0005, AXIS + 0.1, SCR_HW - 0.012], [0.04, 0.03, 0.11]);
     this.callout(5, [0.585, RAIL_TOP - 0.02, RAIL_D / 2], [0.015, 0, 0.2]);
 
     // touch: slide the candle and the screen along the bench, tap the card
@@ -177,7 +177,7 @@ class LensFigure extends Figure {
       onStart: (p0) => { this.touch(); this._g = { x: p0.x, at: this.u }; },
       onMove: (p) => { this.setCandle(this._g.at - (p.x - this._g.x) / CM, true); },
     });
-    this.drag(this.grab(this.screen, 0.1, SCR_HH * 2 + 0.04, SCR_HW * 2 + 0.02, [0, AXIS - 0.02, 0]), {
+    this.drag(this.grab(this.screen, 0.1, SCR_HH * 2 + 0.04, SCR_HW * 2 + 0.02, [0.006, AXIS - 0.02, 0]), {
       plane: 'xz', hint: 0.08, hintOn: mark(this.screen, 0, RIDER_TOP - 0.01, 0.07),
       onStart: (p0) => { this.touch(); this._g = { x: p0.x, at: this.s }; },
       onMove: (p) => { this.setScreen(this._g.at + (p.x - this._g.x) / CM, true); },
@@ -272,7 +272,7 @@ class LensFigure extends Figure {
   // ------------------------------------------------------------------ the optics
   /** Trace every ray for the present positions, then put the right light on the screen. */
   solve(user = false) {
-    const xc = this.candle.position.x, xs = this.screen.position.x - 0.0062;
+    const xc = this.candle.position.x, xs = this.screen.position.x - 0.001;
     const du = LENS_X - xc, fu = F * CM;
     const blocking = this.cardK > 0.5;
     const v = (this.v = this.vOf(this.u));
@@ -420,7 +420,7 @@ class LensFigure extends Figure {
     const out = [`u = −${u.toFixed(1)} cm`, `f = +${F} cm`];
     if (!isFinite(v) || Math.abs(v) >= 1000) { out.push('v = infinity', 'rays parallel', 'no image'); return out; }
     const signed = (x, d) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(d)}`;
-    out.push(`v = ${signed(v, Math.abs(v) < 100 ? 1 : 0)} cm`, `m = v/u = ${signed(this.m, Math.abs(this.m) < 10 ? 1 : 0)}`);
+    out.push(`v = ${signed(v, Math.abs(v) < 100 ? 1 : 0)} cm`, `m = v/u = ${signed(this.m, Math.abs(this.m) < 9.95 ? 1 : 0)}`);
     if (v > 0) out.push('real, inverted', `screen ${this.s.toFixed(1)} cm`, this.sharp ? (this.cardK > 0.5 ? 'whole, dimmer' : 'sharp') : 'blurred');
     else out.push('virtual, erect', 'no real image');
     return out;

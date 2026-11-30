@@ -11,7 +11,7 @@ import { clamp, rad, wait, smoothstep, TAU } from '../engine/util.js';
 import { pose } from '../engine/camera.js';
 
 const PLATE = 0.034;
-const GX = -0.22, GY = 0.34, GZ = -0.04;    // centre of the globe; orbits lie in the level plane through it
+const GX = -0.22, GY = 0.34, GZ = -0.12;    // centre of the globe; orbits lie in the level plane through it
 const RG = 0.21;                             // radius of the globe
 const R0 = 0.27;                             // launch radius: the mountain top
 const R_HIT = RG + 0.004;                    // a shot that comes this close has hit the ground
@@ -25,11 +25,11 @@ const STROBE = T_CIRC / 16;                  // time between ink dots
 const WARP_R = 0.9;                          // farther out than this the clock is sped up
 const SPEEDS = [6, 7.9, 9.5, 11.2];
 const V_MIN = 4, V_MAX = 12;
-const ZS = 0.25;                             // the lever's rail runs along x at this z
+const ZS = 0.215;                            // the lever's rail runs along x at this z
 const XS0 = -0.42, XS1 = 0.42;
 const T_SURFACE = (TAU * 6400) / VC / 60;    // minutes round an Earth of radius 6400 km at 7.9 km/s: about 85
 const MAXPTS = 420, MAXDOTS = 96, SAMPLE = 0.011;
-const V_ARROW = 0.12, G_ARROW = 0.1;         // arrow lengths at 7.9 km/s and at the launch radius
+const V_ARROW = 0.12, G_ARROW = 0.11;        // arrow lengths at 7.9 km/s and at the launch radius
 
 const xOf = (v) => XS0 + ((XS1 - XS0) * (v - V_MIN)) / (V_MAX - V_MIN);
 const vOf = (x) => V_MIN + ((V_MAX - V_MIN) * (x - XS0)) / (XS1 - XS0);
@@ -53,8 +53,8 @@ function orbitOf(v) {
 
 class OrbitFigure extends Figure {
   build() {
-    this.focus = pose([-0.05, 0.25, 0.03], 2.9, -0.18, 0.84);
-    this.widePose = pose([0.08, 0.2, 0.05], 4.5, -0.1, 0.9);
+    this.focus = pose([-0.04, 0.24, -0.02], 2.7, -0.18, 0.84);
+    this.widePose = pose([0.1, 0.2, 0.0], 4.5, -0.1, 0.9);
     this.options.speed = 1;
     this.speed = SPEEDS[1];
     this.shot = null;
@@ -96,26 +96,27 @@ class OrbitFigure extends Figure {
     this.lever = new THREE.Group();
     this.lever.position.set(xOf(this.speed), PLATE + 0.012, ZS);
     this.parts.add(this.lever);
-    this.ink(rbox(0.07, 0.036, 0.086, 0.008), { parent: this.lever, at: [0, 0.018, 0] });
+    this.ink(rbox(0.07, 0.036, 0.076, 0.008), { parent: this.lever, at: [0, 0.018, 0] });
     this.ink(cyl(0.013, 0.08, 12), { parent: this.lever, at: [0, 0.076, 0] });
     this.grip = this.ink(ball(0.028, 18), { parent: this.lever, at: [0, 0.132, 0] });
 
-    // the scale in front of the rail, and two pencilled marks behind it
+    // the scale in front of the rail: ticks, numbers, and two speeds pencilled in underneath
+    const yS = PLATE + 0.001, zT = ZS + 0.041;
     for (let v = V_MIN; v <= V_MAX; v++) {
       const x = xOf(v), big = v % 2 === 0;
-      this.line([V(x, PLATE + 0.001, ZS + 0.03), V(x, PLATE + 0.001, ZS + (big ? 0.052 : 0.042))], { width: big ? 1.4 : 1, opacity: 0.8 });
+      this.line([V(x, yS, zT), V(x, yS, zT + (big ? 0.022 : 0.014))], { width: big ? 1.4 : 1, opacity: 0.8 });
       if (big) {
         const c = wordCanvas(String(v), { family: SERIF, weight: 600, size: 72 });
-        decal(this, c, (0.036 * c.width) / c.height, 0.036, { at: [x, PLATE + 0.001, ZS + 0.074] });
+        decal(this, c, (0.034 * c.width) / c.height, 0.034, { at: [x, yS, zT + 0.041] });
       }
     }
     const unit = wordCanvas('km/s', { family: SERIF, weight: 500, italic: true, size: 64 });
-    decal(this, unit, (0.034 * unit.width) / unit.height, 0.034, { at: [0.545, PLATE + 0.001, ZS + 0.074] });
-    for (const [v, word] of [[VC, 'orbit'], [11.2, 'escape']]) {
+    decal(this, unit, (0.032 * unit.width) / unit.height, 0.032, { at: [0.545, yS, zT + 0.041] });
+    for (const [v, word, lean] of [[VC, 'orbit', -0.026], [11.2, 'escape', 0]]) {
       const x = xOf(v);
-      this.line([V(x, PLATE + 0.001, ZS - 0.03), V(x, PLATE + 0.001, ZS - 0.052)], { width: 1.4, color: 0x2c3f66, opacity: 0.9 });
+      this.line([V(x, yS, zT + 0.002), V(x + lean, yS, zT + 0.058)], { width: 1.5, color: 0x2c3f66, opacity: 0.9 });
       const c = wordCanvas(word, { size: 84, color: '#2c3f66' });
-      decal(this, c, (0.05 * c.width) / c.height, 0.05, { at: [x, PLATE + 0.001, ZS - 0.084] });
+      decal(this, c, (0.034 * c.width) / c.height, 0.034, { at: [x + lean, yS, zT + 0.075] });
     }
 
     // pen lines on the globe so it reads as a globe: three parallels and four meridians
@@ -135,8 +136,8 @@ class OrbitFigure extends Figure {
     this.sat = this.ink(ball(0.017, 18), { at: [GX - R0, GY, GZ + 0.045] });
     this.path = this.trail(MAXPTS, { color: COLORS.kinetic, glow: 2.6, width: 3 });
     this.pathFade = this.fades[this.fades.length - 1];
-    this.vel = new Arrow(this, COLORS.kinetic, { width: 0.0055, head: 0.024 });
-    this.pull = new Arrow(this, COLORS.warm, { width: 0.0055, head: 0.024 });
+    this.vel = new Arrow(this, COLORS.kinetic, { width: 0.0055, head: 0.022 });
+    this.pull = new Arrow(this, COLORS.warm, { width: 0.0055, head: 0.02 });
     this.vel.group.visible = false;
     this.pull.group.visible = false;
     this.pull.shaft.renderOrder = this.pull.tip.renderOrder = 6;
@@ -160,7 +161,7 @@ class OrbitFigure extends Figure {
     [this.vTag, this.vFade] = hidden('v', [0, 0, 0], { h: 0.062, weight: 700, color: '#0a7f93' });
     [this.gTag, this.gFade] = hidden('g', [0, 0, 0], { h: 0.062, weight: 700, color: '#c05a10' });
 
-    this.callout(1, [GX + 0.105, GY + 0.15, GZ + 0.1], [0.2, 0.08, 0.04]);
+    this.callout(1, [GX + 0.108, GY + 0.154, GZ + 0.103], [0.2, 0.08, 0.04]);
     this.callout(2, [GX - 0.2, GY + 0.066, GZ + 0.03], [-0.11, 0.16, -0.03]);
     this.callout(3, [GX - R0 - 0.004, GY + 0.02, GZ - 0.03], [-0.13, -0.06, -0.06]);
     this.callout(4, [XS0 - 0.03, PLATE + 0.022, ZS], [-0.1, 0.13, 0.05]);
@@ -198,12 +199,12 @@ class OrbitFigure extends Figure {
   show(fade, on) { fade.base = on ? 1 : 0; fade.mat.opacity = fade.base * this._ov; }
 
   /** source is 'hand' (the reader), 'tutor' (a staged experiment) or 'auto' (the shot that greets you). */
-  fire(source = 'hand') {
+  fire(source = 'hand', speed = this.speed) {
     if (!this.live) return;
     const old = this.shot;
     if (old && !old.over && this.pts.length > 8) this.ghost(old);
-    const o = orbitOf(this.speed);
-    this.shot = { ...o, v0: this.speed, source, x: -R0, z: 0, vx: 0, vz: (this.speed / VC) * VU, t: 0, swept: 0, turned: false, nextDot: 0, over: false, how: null };
+    const o = orbitOf(speed);
+    this.shot = { ...o, v0: speed, source, x: -R0, z: 0, vx: 0, vz: (speed / VC) * VU, t: 0, swept: 0, turned: false, nextDot: 0, over: false, how: null };
     this.fired = true;
     this.dots.count = 0;
     this.sat.visible = true;
@@ -307,20 +308,23 @@ class OrbitFigure extends Figure {
       else { if (run.length > best.length) best = run; run = []; }
     }
     if (run.length > best.length) best = run;
-    if (best.length > 3 && !this.ghosts.some((g) => g.userData.v0 === s.v0)) {
+    // one curve per launch speed (the fuller one wins); the circle is already drawn as the dashed guide
+    const twin = this.ghosts.findIndex((g) => g.userData.v0 === s.v0);
+    const fuller = twin < 0 || best.length > this.ghosts[twin].userData.n;
+    if (best.length > 3 && s.kind !== 'circle' && fuller) {
+      if (twin >= 0) this.erase(this.ghosts.splice(twin, 1)[0]);
       const g = this.line(best.map((p) => p.clone()), { dashed: true, dash: 0.014, gap: 0.013, width: 1.15, opacity: 0.5 });
-      g.userData.v0 = s.v0;
+      g.userData.v0 = s.v0; g.userData.n = best.length;
       this.ghosts.push(g);
-      if (this.ghosts.length > 4) {
-        const gone = this.ghosts.shift();
-        gone.removeFromParent(); gone.geometry.dispose(); gone.material.dispose();
-      }
+      if (this.ghosts.length > 4) this.erase(this.ghosts.shift());
     }
     this.path.setPoints(src, 0);
   }
 
+  erase(line) { line.removeFromParent(); line.geometry.dispose(); line.material.dispose(); }
+
   onLive() {
-    wait(0.4).then(() => { if (this.live && !this.fired) this.fire('auto'); });
+    wait(0.4).then(() => { if (this.live && !this.fired) this.fire('auto', VC); });
   }
 
   idle() {
