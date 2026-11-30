@@ -53,7 +53,7 @@ const POSE = {
 // ------------------------------------------------------------------------------------------
 let storage = null;
 try { storage = window.localStorage; storage.getItem('x'); } catch { storage = null; }
-const tutor = new Tutor({ storage });
+const tutor = new Tutor({ storage: params.has('check') ? null : storage });   // a self-check must not leave marks on the reader
 const st = {};
 function readFlags() {
   for (const L of lessons) {
@@ -683,7 +683,7 @@ async function boot() {
   makePrints();
   warmWidgets();
   inkU.uPen.value = 1; inkU.uFill.value = 1;
-  const start = params.has('s') ? clamp(Number(params.get('s')) || 0, 0, N - 1) : null;
+  const start = params.has('s') ? clamp(Number(params.get('s')) || 0, 0, N - 1) : params.has('check') ? 1 : null;
   cur = start ?? 0;
   book.setSpread(cur);
   book.setPage('L', page(cur, 'L').tex);
@@ -696,6 +696,8 @@ async function boot() {
     document.body.classList.remove('hidden-ui');
     enter(cur, { quick: true });
     busy = false;
+    // ?check=1 runs every simulation against its formula and lists the results (see check.js)
+    if (params.has('check')) import('./check.js').then((mod) => mod.runChecks(window.__prayog));
   } else {
     stage.setLamp(0); book.setOpen(0); rig.snap(POSE.lamp);
     const hint = $('veilHint');
