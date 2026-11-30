@@ -19,7 +19,9 @@ const X_OUT = -0.2, X_IN = CX;
 const TURNS = [50, 100, 200];
 const SHOWN = [8, 14, 22];  // turns actually drawn for each option
 const METRE = 0.5;          // metres per figure unit
-const GAIN = 1.25;          // mV per (100 turns x unit of flux-linkage change per second)
+const GAIN = 0.6;           // mV per (100 turns x unit of flux-linkage change per second)
+const FULL = 10;            // mV at the end of the galvanometer's scale
+const GOAL = 8;             // mV the challenge asks for
 
 class InductionFigure extends Figure {
   build() {
@@ -88,7 +90,7 @@ class InductionFigure extends Figure {
     this.parts.add(this.galvo);
     this.ink(rbox(0.3, 0.25, 0.09, 0.012), { parent: this.galvo, at: [0, 0.125, 0], shade: -0.4 });
     this.ink(rbox(0.34, 0.03, 0.17, 0.008), { at: [0.39, TOP + 0.015, 0.2] });
-    const dial = dialFace({ min: -5, max: 5, step: 1, major: 5, unit: 'mV', centreZero: true, size: 320 });
+    const dial = dialFace({ min: -FULL, max: FULL, step: 1, major: 5, unit: 'mV', centreZero: true, size: 320 });
     decal(this, dial.canvas, 0.25, 0.25, { parent: this.galvo, at: [0, 0.125, 0.047], rot: [0, 0, 0] });
     this.pivot = new THREE.Group();
     this.pivot.position.set(0, 0.125 + (0.5 - dial.pivot[1]) * 0.25, 0.052);
@@ -232,27 +234,29 @@ class InductionFigure extends Figure {
     const vRaw = ((this.xm - (this._xPrev ?? this.xm)) / Math.max(dt, 1e-3)) * METRE;
     this._xPrev = this.xm;
     this.linkPrev = link;
-    this.emf = damp(this.emf, clamp(raw, -9, 9), 16, dt);
+    // no ceiling on the emf itself: only the needle has an end stop. A real meter's coil has inertia,
+    // which is the smoothing here; it rounds the peak but keeps the area under the pulse (the flux change).
+    this.emf = damp(this.emf, clamp(raw, -60, 60), 16, dt);
     this.vel = damp(this.vel, vRaw, 12, dt);
     const byHand = !this._auto && !this._staging;
     if (byHand && Math.abs(this.emf) > Math.abs(this.peak)) this.peak = this.emf;
 
     // galvanometer needle: a damped spring chasing the emf
-    const target = clamp(this.emf / 5, -1.12, 1.12) * 0.28 * Math.PI;
+    const target = clamp(this.emf / FULL, -1.1, 1.1) * 0.28 * Math.PI;
     this.needleV += (300 * (target - this.needle) - 21 * this.needleV) * dt;
     this.needle += this.needleV * dt;
     this.pivot.rotation.z = -this.needle;
 
     // charge drifts round the loop in proportion to the current; the lamp glows with its square
-    const drift = clamp(this.emf * 0.085, -0.75, 0.75) * dt;
+    const drift = clamp(this.emf * 0.06, -0.9, 0.9) * dt;
     for (const b of this.beads) b.advance(drift);
-    this.glowK = damp(this.glowK, clamp((this.emf / 3.2) ** 2, 0, 1), 9, dt);
+    this.glowK = damp(this.glowK, clamp((this.emf / 6) ** 2, 0, 1), 9, dt);
     this.filFade.base = 0.15 + 0.85 * this.glowK; this.filFade.mat.opacity = this.filFade.base * this._ov;
     this.haloFade.base = 0.5 * this.glowK; this.haloFade.mat.opacity = this.haloFade.base * this._ov;
 
     // Lenz: the coil's near end takes the pole that pushes back
-    const k = clamp(Math.abs(this.emf) / 0.8, 0, 1);
-    if (Math.abs(this.emf) > 0.25) this.leftIsN = this.emf < 0;   // flux along +x growing -> induced field along -x -> left end is north
+    const k = clamp(Math.abs(this.emf) / 0.6, 0, 1);
+    if (Math.abs(this.emf) > 0.15) this.leftIsN = this.emf < 0;   // flux along +x growing -> induced field along -x -> left end is north
     this.ind.forEach((end, e) => end.forEach((fade, pole) => {
       const isN = e === 0 ? this.leftIsN : !this.leftIsN;
       fade.base = (pole === 0) === isN ? k : 0;
@@ -265,7 +269,7 @@ class InductionFigure extends Figure {
     const inside = Math.abs(this.xm - CX) < 0.09;
     if (Math.abs(vRaw) > 0.04) { this.moved = true; this.still = 0; }
     else if (inside && this.moved) { this.still += dt; if (this.still > 1.6) { this.ran('hold-still'); this.moved = false; } }
-    if (byHand && Math.abs(this.emf) >= 4) this.done();
+    if (byHand && Math.abs(this.emf) >= GOAL) this.done();
     this._nt = (this._nt || 0) + dt;
     if (this._nt > 0.15) { this._nt = 0; this.notesChanged(); }
   }
@@ -295,7 +299,7 @@ export default {
     ['Induced emf', 'the voltage that exists only while the flux is changing.'],
     ['Lenz’s law', 'the induced current always opposes the change that causes it.'],
   ],
-  challenge: 'Swing the needle past 4 mV. Speed helps. So do more turns.',
+  challenge: 'Swing the needle past 8 mV. Speed helps. So do more turns.',
   legend: ['bar magnet', 'coil on a card former', 'galvanometer, centre zero', 'lamp', 'push rod'],
   caption: 'A magnet, a coil and a galvanometer. Blue beads are the charge in the wire: they drift only while the flux through the coil is changing.',
   instruction: 'Drag the rod (5) to move the magnet. Tap the magnet to turn it round.',
