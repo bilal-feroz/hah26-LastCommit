@@ -629,11 +629,20 @@ function dropReply() {
 async function replyTo(note, store, item, choice, { lead = null, short = false } = {}) {
   store.reply = lead ? [{ lead, t: '' }] : [];
   note.rewrite(store.reply);
+  // if the tutor takes more than a moment, three pencil dots show that something is being written
+  let waiting = true;
+  wait(1.3).then(() => {
+    if (!waiting || note.dead) return;
+    note.lines = [lead ? { lead, t: '. . .' } : { t: '. . .' }];
+    note.shown = [1];
+    note.draw();
+  });
   // the verdict is on the page at once; the reason follows as soon as the tutor has it (never sooner than the pen)
   const [ans] = await Promise.all([
-    askAI({ kind: 'feedback', item: item.id, choice, state: kit.figure?.snapshot?.() ?? {} }, 9000),
+    askAI({ kind: 'feedback', item: item.id, choice, state: kit.figure?.snapshot?.() ?? {} }, 12000),
     wait(0.55),
   ]);
+  waiting = false;
   const { first, lines } = replyLines(ans.ok && ans.text ? ans.text : bookReply(item, choice, short), note.rect[2] - 16, lead);
   store.reply = lines;
   if (note.dead) return;
