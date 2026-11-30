@@ -1,4 +1,4 @@
-// Frame pipeline: lit scene -> ink G-buffer -> bloom -> composite.
+// Frame pipeline: lit scene (and, under the reading glass, the same scene magnified) -> ink G-buffer -> bloom -> composite.
 // The compositor is where the drawing happens: it finds outlines in the G-buffer and inks them,
 // adds the glow of anything brighter than paper, then tone-maps onto the screen.
 
@@ -87,6 +87,8 @@ uniform float uVignette;
 uniform float uFade;
 uniform float uEdge;
 uniform vec3 uInkCol;
+uniform sampler2D tLens;
+uniform vec4 uLens;      // the reading glass: centre (uv), radius (pixels), how far it has come down (0..1)
 varying vec2 vUv;
 
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -156,6 +158,25 @@ void main() {
   vec3 bloom = texture2D(tBloomA, vUv).rgb * 0.55 + texture2D(tBloomB, vUv).rgb * 0.85;
   col += bloom * uBloom;
 
+  // The reading glass. Inside it the page is not stretched: it was drawn a second time, twice the size.
+  if (uLens.w > 0.0) {
+    vec2 g = (vUv - uLens.xy) * uRes / uLens.z;
+    float gr = length(g);
+    if (gr < 1.4) {
+      float aa = 1.5 / uLens.z;
+      vec3 through = texture2D(tLens, clamp(g * 0.5 + 0.5, 0.0, 1.0)).rgb;
+      through *= 1.0 - 0.15 * smoothstep(0.7, 1.0, gr);                          // the thick edge of the glass
+      through += 0.045 * smoothstep(0.7, 0.0, length(g - vec2(-0.4, 0.45)));     // the lamp, caught in it
+      float inside = 1.0 - smoothstep(1.0 - aa, 1.0, gr);
+      float shade = (1.0 - smoothstep(0.9, 1.36, length(g - vec2(0.07, -0.1)))) * (1.0 - inside);
+      col *= 1.0 - 0.36 * shade * uLens.w;                                       // its shadow on the paper
+      col = mix(col, through, inside * uLens.w);
+      float rim = 1.0 - smoothstep(0.026 - aa, 0.026, abs(gr - 1.022));
+      float lit = pow(max(0.0, dot(g / max(gr, 1e-4), normalize(vec2(-0.6, 0.8)))), 2.0);
+      col = mix(col, vec3(0.5, 0.33, 0.11) * (0.5 + 1.25 * lit), rim * uLens.w);   // a brass rim
+    }
+  }
+
   vec2 q = (vUv - 0.5) * vec2(1.0, 0.86);
   float vig = smoothstep(0.92, 0.22, length(q));
   col *= mix(1.0 - uVignette, 1.0, vig);
@@ -192,6 +213,11 @@ export class Pipeline {
     this.rtB = new THREE.WebGLRenderTarget(2, 2, hdr);
     this.rtB2 = new THREE.WebGLRenderTarget(2, 2, hdr);
 
+    // the reading glass: where it is (CSS pixels), how big, how strong, and whether it is wanted
+    this.lens = { show: false, k: 0, x: 0, y: 0, r: 150, zoom: 2 };
+    this.rtLens = new THREE.WebGLRenderTarget(2, 2, { ...hdr, depthBuffer: true, samples: 4 });
+    this.lensCam = new THREE.PerspectiveCamera();
+
     this.gMat = gBufferMaterial();
     this.inkClear = new THREE.Color(0.5, 0.5, 0.0);
 
@@ -214,6 +240,7 @@ export class Pipeline {
       uRes: { value: new THREE.Vector2(2, 2) }, uTime: { value: 0 },
       uLine: { value: 1.1 }, uBloom: { value: 1.0 }, uExposure: { value: 1.0 }, uVignette: { value: 0.42 },
       uFade: { value: 1 }, uEdge: { value: 0.94 }, uInkCol: inkU.uInkCol,
+      tLens: { value: this.rtLens.texture }, uLens: { value: new THREE.Vector4(0.5, 0.5, 100, 0) },
     });
 
     this.mEdge = mk(EDGE_FRAG, { tInk: { value: null }, uRes: { value: new THREE.Vector2(2, 2) }, uLine: { value: 1.4 } });
@@ -270,6 +297,10 @@ export class Pipeline {
     const s = Math.min(dpr, Math.sqrt(budget / Math.max(1, cssW * cssH))) * this.scale;
     const w = Math.max(2, Math.round(cssW * s)), h = Math.max(2, Math.round(cssH * s));
     this.cssW = cssW; this.cssH = cssH;
+    // the glass is about a seventh of the window across, and is drawn at the screen's own sharpness
+    this.lens.r = Math.max(80, Math.min(180, 0.12 * Math.min(cssW, cssH * 1.7)));
+    const ls = Math.max(2, Math.round(2 * this.lens.r * (w / cssW)));
+    if (this.rtLens.width !== ls) this.rtLens.setSize(ls, ls);
     if (w === this.w && h === this.h) return;
     this.w = w; this.h = h;
     this.renderer.setPixelRatio(1);
@@ -304,6 +335,21 @@ export class Pipeline {
     r.setRenderTarget(this.rtColor);
     r.setClearColor(0x000000, 1);
     r.render(scene, camera);
+
+    // 1b. the reading glass: the same scene once more, through a camera that sees only the patch under it,
+    // so the words in it are drawn at full sharpness rather than enlarged from the frame
+    const L = this.lens;
+    L.k += ((L.show ? 1 : 0) - L.k) * (1 - Math.exp(-16 * dt));
+    if (L.k < 0.004) L.k = 0;
+    if (L.k > 0) {
+      const cam = this.lensCam, side = (2 * L.r) / L.zoom;
+      cam.copy(camera, false);
+      cam.setViewOffset(this.cssW, this.cssH, L.x - side / 2, L.y - side / 2, side, side);
+      r.setRenderTarget(this.rtLens);
+      r.render(scene, cam);
+    }
+    const grow = 0.8 + 0.2 * L.k * (2 - L.k);
+    this.mComp.uniforms.uLens.value.set(L.x / this.cssW, 1 - L.y / this.cssH, L.r * grow * (this.w / this.cssW), L.k);
 
     // 2. outlines source: ink objects only, normal + depth + pen
     const bg = scene.background;
