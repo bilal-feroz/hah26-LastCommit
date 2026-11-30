@@ -88,7 +88,8 @@ uniform float uFade;
 uniform float uEdge;
 uniform vec3 uInkCol;
 uniform sampler2D tLens;
-uniform vec4 uLens;      // the reading glass: centre (uv), radius (pixels), how far it has come down (0..1)
+uniform vec4 uLens;      // the reading glass: centre (uv), how far it has come down (0..1), corner radius (pixels)
+uniform vec2 uLensHalf;  // half its width and height (pixels)
 varying vec2 vUv;
 
 float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -118,6 +119,11 @@ vec3 neutral(vec3 color) {
   color *= newPeak / peak;
   float g = 1.0 - 1.0 / (desat * (peak - newPeak) + 1.0);
   return mix(color, vec3(newPeak), g);
+}
+// signed distance to a box with rounded corners: negative inside
+float sdBox(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
 vec3 toSrgb(vec3 c) {
   c = clamp(c, 0.0, 1.0);
@@ -158,22 +164,23 @@ void main() {
   vec3 bloom = texture2D(tBloomA, vUv).rgb * 0.55 + texture2D(tBloomB, vUv).rgb * 0.85;
   col += bloom * uBloom;
 
-  // The reading glass. Inside it the page is not stretched: it was drawn a second time, twice the size.
-  if (uLens.w > 0.0) {
-    vec2 g = (vUv - uLens.xy) * uRes / uLens.z;
-    float gr = length(g);
-    if (gr < 1.4) {
-      float aa = 1.5 / uLens.z;
-      vec3 through = texture2D(tLens, clamp(g * 0.5 + 0.5, 0.0, 1.0)).rgb;
-      through *= 1.0 - 0.15 * smoothstep(0.7, 1.0, gr);                          // the thick edge of the glass
-      through += 0.045 * smoothstep(0.7, 0.0, length(g - vec2(-0.4, 0.45)));     // the lamp, caught in it
-      float inside = 1.0 - smoothstep(1.0 - aa, 1.0, gr);
-      float shade = (1.0 - smoothstep(0.9, 1.36, length(g - vec2(0.07, -0.1)))) * (1.0 - inside);
-      col *= 1.0 - 0.36 * shade * uLens.w;                                       // its shadow on the paper
-      col = mix(col, through, inside * uLens.w);
-      float rim = 1.0 - smoothstep(0.026 - aa, 0.026, abs(gr - 1.022));
-      float lit = pow(max(0.0, dot(g / max(gr, 1e-4), normalize(vec2(-0.6, 0.8)))), 2.0);
-      col = mix(col, vec3(0.5, 0.33, 0.11) * (0.5 + 1.25 * lit), rim * uLens.w);   // a brass rim
+  // The reading glass: a long bar of glass in a brass frame. Inside it the page is not stretched:
+  // it was drawn a second time, magnified.
+  if (uLens.z > 0.0) {
+    vec2 g = (vUv - uLens.xy) * uRes;                      // pixels from the middle of the glass
+    float d = sdBox(g, uLensHalf, uLens.w);
+    float rimW = max(3.0, uLensHalf.y * 0.075);
+    if (d < rimW * 10.0) {
+      vec3 through = texture2D(tLens, clamp(g / (2.0 * uLensHalf) + 0.5, 0.0, 1.0)).rgb;
+      through *= 1.0 - 0.13 * smoothstep(-uLensHalf.y * 0.55, 0.0, d);                                   // the thick edge of the glass
+      through += 0.04 * smoothstep(1.3, 0.0, length((g - vec2(-0.6, 0.45) * uLensHalf) / uLensHalf.y));   // the lamp, caught in it
+      float inside = 1.0 - smoothstep(-1.5, 0.0, d);
+      float shade = (1.0 - smoothstep(0.0, rimW * 9.0, sdBox(g - vec2(0.09, -0.16) * uLensHalf.y, uLensHalf, uLens.w))) * (1.0 - inside);
+      col *= 1.0 - 0.36 * shade * uLens.z;                                                               // its shadow on the paper
+      col = mix(col, through, inside * uLens.z);
+      float rim = 1.0 - smoothstep(rimW * 0.5 - 1.5, rimW * 0.5, abs(d - rimW * 0.5));
+      float lit = pow(max(0.0, dot(normalize(g / uLensHalf + 1e-5), normalize(vec2(-0.5, 0.86)))), 2.0);
+      col = mix(col, vec3(0.5, 0.33, 0.11) * (0.5 + 1.2 * lit), rim * uLens.z);                           // the brass frame
     }
   }
 
@@ -214,7 +221,7 @@ export class Pipeline {
     this.rtB2 = new THREE.WebGLRenderTarget(2, 2, hdr);
 
     // the reading glass: where it is (CSS pixels), how big, how strong, and whether it is wanted
-    this.lens = { show: false, k: 0, x: 0, y: 0, r: 150, zoom: 2 };
+    this.lens = { show: false, k: 0, x: 0, y: 0, w: 520, h: 150, zoom: 2 };
     this.rtLens = new THREE.WebGLRenderTarget(2, 2, { ...hdr, depthBuffer: true, samples: 4 });
     this.lensCam = new THREE.PerspectiveCamera();
 
@@ -240,7 +247,7 @@ export class Pipeline {
       uRes: { value: new THREE.Vector2(2, 2) }, uTime: { value: 0 },
       uLine: { value: 1.1 }, uBloom: { value: 1.0 }, uExposure: { value: 1.0 }, uVignette: { value: 0.42 },
       uFade: { value: 1 }, uEdge: { value: 0.94 }, uInkCol: inkU.uInkCol,
-      tLens: { value: this.rtLens.texture }, uLens: { value: new THREE.Vector4(0.5, 0.5, 100, 0) },
+      tLens: { value: this.rtLens.texture }, uLens: { value: new THREE.Vector4(0.5, 0.5, 0, 12) }, uLensHalf: { value: new THREE.Vector2(200, 60) },
     });
 
     this.mEdge = mk(EDGE_FRAG, { tInk: { value: null }, uRes: { value: new THREE.Vector2(2, 2) }, uLine: { value: 1.4 } });
@@ -297,10 +304,12 @@ export class Pipeline {
     const s = Math.min(dpr, Math.sqrt(budget / Math.max(1, cssW * cssH))) * this.scale;
     const w = Math.max(2, Math.round(cssW * s)), h = Math.max(2, Math.round(cssH * s));
     this.cssW = cssW; this.cssH = cssH;
-    // the glass is about a seventh of the window across, and is drawn at the screen's own sharpness
-    this.lens.r = Math.max(80, Math.min(180, 0.12 * Math.min(cssW, cssH * 1.7)));
-    const ls = Math.max(2, Math.round(2 * this.lens.r * (w / cssW)));
-    if (this.rtLens.width !== ls) this.rtLens.setSize(ls, ls);
+    // the glass is a bar a little under half the window wide, drawn at the screen's own sharpness
+    const L = this.lens;
+    L.w = Math.max(280, Math.min(680, 0.44 * cssW));
+    L.h = Math.max(92, Math.min(190, L.w * 0.29));
+    const lw = Math.max(2, Math.round(L.w * (w / cssW))), lh = Math.max(2, Math.round(L.h * (w / cssW)));
+    if (this.rtLens.width !== lw || this.rtLens.height !== lh) this.rtLens.setSize(lw, lh);
     if (w === this.w && h === this.h) return;
     this.w = w; this.h = h;
     this.renderer.setPixelRatio(1);
@@ -342,14 +351,15 @@ export class Pipeline {
     L.k += ((L.show ? 1 : 0) - L.k) * (1 - Math.exp(-16 * dt));
     if (L.k < 0.004) L.k = 0;
     if (L.k > 0) {
-      const cam = this.lensCam, side = (2 * L.r) / L.zoom;
+      const cam = this.lensCam, vw = L.w / L.zoom, vh = L.h / L.zoom;
       cam.copy(camera, false);
-      cam.setViewOffset(this.cssW, this.cssH, L.x - side / 2, L.y - side / 2, side, side);
+      cam.setViewOffset(this.cssW, this.cssH, L.x - vw / 2, L.y - vh / 2, vw, vh);
       r.setRenderTarget(this.rtLens);
       r.render(scene, cam);
     }
-    const grow = 0.8 + 0.2 * L.k * (2 - L.k);
-    this.mComp.uniforms.uLens.value.set(L.x / this.cssW, 1 - L.y / this.cssH, L.r * grow * (this.w / this.cssW), L.k);
+    const grow = (0.86 + 0.14 * L.k * (2 - L.k)) * (this.w / this.cssW) * 0.5;
+    this.mComp.uniforms.uLens.value.set(L.x / this.cssW, 1 - L.y / this.cssH, L.k, Math.min(L.h * 0.16, 16) * (this.w / this.cssW));
+    this.mComp.uniforms.uLensHalf.value.set(L.w * grow, L.h * grow);
 
     // 2. outlines source: ink objects only, normal + depth + pen
     const bg = scene.background;
