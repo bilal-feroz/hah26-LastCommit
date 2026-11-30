@@ -7,7 +7,8 @@ Team LastCommit · Hack After Hours 2026 · Track: **EdTech / Future of Learning
 Prayog (प्रयोग, "experiment") is an NCERT physics book for CBSE Class XI and XII that runs in a browser.
 It looks like a book on a desk. Turn a page and a pen draws the diagram; the diagram then lifts off
 the paper as a 3D ink model you can drag, tap and break. Before you touch it, the book asks you to
-predict what will happen. From your answers it builds a probabilistic model of what you know and
+predict what will happen. A voice explains each figure the first time it stands up, and the figure
+acts out what is being said. From your answers the book builds a probabilistic model of what you know and
 which specific wrong ideas you hold, and it uses that model to choose what to say to you, which
 experiment to send you back to, and which question to ask next.
 
@@ -47,7 +48,8 @@ One page, one idea, one experiment, in the order that the research says works:
 1. **Predict.** Each lesson opens with a question whose wrong answers are the known misconceptions.
    The flap that hides the explanation will not lift until you commit.
 2. **Touch the drawing.** The figure on the right-hand page is a live simulation with real
-   numbers. The margin fills with pencilled working that updates as you drag.
+   numbers. A narrator says what it is while it demonstrates itself, then hands it to you. The
+   margin fills with pencilled working that updates as you drag.
 3. **Lift the flap.** Now read why. The tutor writes a note under the figure that names the idea
    you seem to hold and offers to *show you*: it runs the one experiment that contradicts it.
 4. **Check yourself.** The last spread is an adaptive quiz and a report. Each question is the one
@@ -79,7 +81,7 @@ index.html
 src/
   main.js            the book's state machine: intro, page turns, pointer, camera attention
   engine/
-    pipeline.js      frame pipeline: lit scene -> ink G-buffer -> bloom -> composite
+    pipeline.js      frame pipeline: lit scene -> ink G-buffer -> bloom -> composite; the reading glass
     ink.js           paper-and-hatching material, glass, glow; shared "pen" and "lift" uniforms
     stage.js         desk, banker's lamp, lights (procedural wood, no image assets)
     book.js          boards, page blocks that trade thickness, a leaf that bends as it turns
@@ -88,9 +90,10 @@ src/
     figure.js        base class for a figure: pen-drawn entrance, lift-off, callouts, drag/tap
     parts.js         shared parts: plate, wires, bead streams, vector arrows, dials
     widgets.js       answer flap that rolls up, self-writing pencil notes, rubber stamp
-  check.js           the physics self-check behind ?check=1
     camera.js        camera rig that glides between poses
-    audio.js         every sound, synthesised with WebAudio (no audio files)
+    audio.js         every sound effect, synthesised with WebAudio
+    voice.js         the narration: what is said, when each line starts, and the cues the figures act on
+  check.js           the physics self-check behind ?check=1
   lessons/           one file per lesson: its text, its apparatus, its physics
   tutor/             the AI / data component (pure JS, no DOM, no network)
     bkt.js           Bayesian Knowledge Tracing
@@ -98,6 +101,7 @@ src/
     items.js         item bank: 6 predictions + 18 quiz items, every distractor tagged
     engine.js        Tutor: observe -> beliefs -> note, next question, report
     sim.js           simulated learners with known ground truth
+public/voice/        seven recorded narration clips (mp3)
 tests/               unit tests and the evaluation study
 ```
 
@@ -118,7 +122,18 @@ How the picture is made:
   onto its page, so the book reads as a normal textbook while you turn through it. On the open
   page the pen re-inks that drawing and it stands up; when you leave, it sinks back into print.
 - **Attention.** The camera pushes in on the figure while the pointer is on it, and eases back to
-  the spread for the text. Hovering any block of text shows it large enough for the back row.
+  the spread for the text.
+- **A reading glass.** Hold the pointer over any text and a brass-rimmed glass comes down over it.
+  It is not a zoomed copy of the frame: the scene is rendered a second time through a camera that
+  sees only the patch under the glass, so the words inside are sharp at twice the size, and the
+  flap, the pencil notes and the lamp light are all still there.
+- **A voice that the figures obey.** Each lesson has one recorded clip (`public/voice`). `voice.js`
+  holds its lines with the second at which each begins; some lines carry a cue. When the narrator
+  says "push the magnet in" the magnet goes in, it stays put through "hold it still", and the needle
+  kicks on the word "kicks". The moment the reader touches the figure the book stops acting and
+  leaves it to them. What is being said is also shown as a line of text above the book.
+
+![The reading glass over the left-hand page](docs/screenshots/glass.jpg)
 - **Nothing stutters while it moves.** Every shader variant the book will ever use is compiled
   behind the opening veil. Page images are uploaded as plain RGBA and gamma-decoded in the shader,
   which takes about 1 ms instead of the 60 ms Chrome needs for an sRGB canvas upload. Page images
@@ -268,11 +283,16 @@ Using the book:
   `Home` is the contents page, `End` is the quiz and report.
 - **Hover the figure** and the camera moves in. Drag anything ringed with a dashed circle. `Space`
   performs the figure's main action. `Esc` steps back to the whole spread.
-- **Hover any text** to read it large. Click the left page to bring it closer.
+- **Hold the pointer over any text** and a reading glass magnifies it. Click the left page to
+  bring it closer.
+- **The voice** speaks the first time each figure stands up. `M`, or the speaker button at the
+  bottom, turns it off and on (useful while you are presenting); switching it back on replays the
+  current figure. Add `?voice=0` to the address to open with it off.
 - Add `?s=3` to the address to open straight at spread 3 (useful mid-demo).
 - Add `?check=1` to run the physics self-check described above.
 
-No account, no server, no API key. Nothing is sent anywhere.
+No account, no server, no API key. Nothing is sent anywhere: the narration is seven audio files
+served with the page, not a call to a speech service.
 
 ## 5. Datasets, models, libraries and APIs
 
@@ -284,12 +304,16 @@ No account, no server, no API key. Nothing is sent anywhere.
 | [Caveat](https://github.com/googlefonts/caveat) (via `@fontsource-variable/caveat`) | pencil handwriting | SIL Open Font License 1.1, © The Caveat Project Authors |
 | Khronos PBR Neutral tone mapper | final tone mapping (formula re-implemented in `pipeline.js`) | published by the Khronos Group |
 | Bayesian Knowledge Tracing | the mastery model (implemented from the paper in `bkt.js`) | Corbett & Anderson, 1995 [2] |
+| [ElevenLabs](https://elevenlabs.io) text-to-speech, voice "Alice", model Eleven v4 | the narration: seven clips generated once, during the event, from scripts we wrote (the text is in `src/engine/voice.js`) | generated on the team's ElevenLabs account and used under its terms; credited here |
 
 - **Datasets:** none external. The evaluation uses simulated learners generated by
   `src/tutor/sim.js`; the generator and its parameters are in the repository.
-- **Pretrained models and external APIs:** none.
-- **Images, 3D models and audio files:** none. The wood, paper, cover, figures and sounds are all
-  generated in code at run time.
+- **Pretrained models and external APIs:** ElevenLabs text-to-speech was used once, offline, to
+  record the narration. The running book calls no API and loads no model.
+- **Images and 3D models:** none. The wood, paper, cover and figures are generated in code at run
+  time.
+- **Audio:** the seven narration clips in `public/voice` (about 2.9 MB, synthetic voice, see
+  above). Every other sound (page, pen, lamp, stamp, launcher) is synthesised in code.
 - **Syllabus:** chapter titles and numbering are those of the NCERT Class XI and XII physics
   textbooks; no textbook text or figures are reproduced.
 
