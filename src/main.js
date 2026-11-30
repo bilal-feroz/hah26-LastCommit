@@ -6,45 +6,591 @@ import './style.css';
 import * as THREE from 'three';
 import { Pipeline } from './engine/pipeline.js';
 import { buildStage } from './engine/stage.js';
-import { Book, PW, PH } from './engine/book.js';
+import { Book } from './engine/book.js';
 import { CameraRig, pose } from './engine/camera.js';
-import { updateTweens } from './engine/util.js';
-import { inkMaterial, INK_LAYER, inkU } from './engine/ink.js';
+import { updateTweens, tween, wait, ease, clamp } from './engine/util.js';
+import { loadFonts, hand, ACCENT } from './engine/type.js';
+import {
+  PGW, PGH, FIG_TEXT_Y, lessonLeft, lessonRight, frontLeft, frontRight, quizLeft, reportRight, flapFace,
+} from './engine/pages.js';
+import { Flap, HandNote, Stamp, stampCanvas } from './engine/widgets.js';
+import { sound, unlock } from './engine/audio.js';
+import { lessons } from './lessons/index.js';
+import { ReportFigure } from './lessons/report.js';
+import { Tutor } from './tutor/engine.js';
+import { getPredict } from './tutor/items.js';
 
+const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('stage');
+const veil = document.getElementById('veil');
+const ui = document.getElementById('ui');
+
+// ------------------------------------------------------------------------------------------
+// world
+// ------------------------------------------------------------------------------------------
 const pipe = new Pipeline(canvas);
 const scene = new THREE.Scene();
 const stage = buildStage(scene, pipe.renderer);
 const rig = new CameraRig(innerWidth / innerHeight);
 
-const book = new Book(pipe.renderer, 9);
+const N = lessons.length + 2;          // front matter, the lessons, the closing spread
+const QUIZ = N - 1;
+const book = new Book(pipe.renderer, N);
 scene.add(book.group);
 
-// --- temporary: blank paper and a few ink solids to judge the look ---
-const blank = document.createElement('canvas');
-blank.width = 64; blank.height = 64;
-blank.getContext('2d').fillStyle = '#f1e7d0';
-blank.getContext('2d').fillRect(0, 0, 64, 64);
-const paper = new THREE.CanvasTexture(blank);
-paper.colorSpace = THREE.SRGBColorSpace;
-book.setPage('L', paper); book.setPage('R', paper);
-book.setSpread(3);
+const FIG_AT = [0.775, -0.37];         // where a figure stands on the right-hand page (x, z)
+const POSE = {
+  lamp: pose([-0.5, 1.5, -2.55], 2.7, 0.5, 0.08),
+  closed: pose([0.75, 0.3, 0.05], 3.7, -0.22, 0.78),
+  spread: pose([0, 0.1, 0.16], 4.3, 0, 0.97),
+  read: pose([-0.74, 0.2, 0.22], 3.0, 0.04, 1.14),
+};
 
-const fig = new THREE.Group();
-fig.position.set(0.78, book.topY('R'), -0.35);
-const ink = inkMaterial();
-const add = (geo, x, y, z) => { const m = new THREE.Mesh(geo, ink); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; m.layers.enable(INK_LAYER); fig.add(m); return m; };
-add(new THREE.BoxGeometry(1.2, 0.04, 0.8), 0, 0.02, 0);
-add(new THREE.BoxGeometry(0.3, 0.2, 0.2), -0.3, 0.14, 0.1);
-add(new THREE.CylinderGeometry(0.1, 0.1, 0.3, 32), 0.1, 0.19, -0.1);
-add(new THREE.SphereGeometry(0.12, 32, 24), 0.4, 0.16, 0.15);
-scene.add(fig);
-fig.updateMatrixWorld(true);
-inkU.uFigMat.value.copy(fig.matrixWorld);
-inkU.uFigInv.value.copy(fig.matrixWorld).invert();
+// ------------------------------------------------------------------------------------------
+// the reader
+// ------------------------------------------------------------------------------------------
+let storage = null;
+try { storage = window.localStorage; storage.getItem('x'); } catch { storage = null; }
+const tutor = new Tutor({ storage });
+const st = {};
+function readFlags() {
+  for (const L of lessons) {
+    const f = tutor.flags(L.id);
+    st[L.id] = {
+      choice: f.predicted, lifted: f.explained, done: f.challenge,
+      options: Object.fromEntries((L.options || []).map((o) => [o.id, o.value])), notes: [], tnote: [],
+    };
+  }
+}
+readFlags();
+const quiz = { item: null, choice: null, index: 0, answered: 0, left: 0, tag: '' };
 
-stage.setLamp(1);
-rig.snap(pose([0, 0.1, 0.12], 5.4, 0, 0.95));
+// ------------------------------------------------------------------------------------------
+// pages: rendered on demand, kept only for the spreads next to the open one
+// ------------------------------------------------------------------------------------------
+const cache = new Map();
+const maxAniso = pipe.renderer.capabilities.getMaxAnisotropy();
+
+/** When a spread is not the open one, its moving parts are printed into the page image. */
+function bake(L, side, r) {
+  const g = r.canvas.getContext('2d'), S = st[L.id];
+  if (side === 'L') {
+    const [fx, fy, fw, fh] = r.flap;
+    if (!S.lifted) g.drawImage(flapFace(fw, fh), fx, fy);
+    else { g.fillStyle = '#e4d9c0'; g.fillRect(fx, fy - 14, fw, 26); g.fillStyle = 'rgba(60,40,20,0.25)'; g.fillRect(fx, fy + 12, fw, 3); }
+    if (S.done) { g.globalAlpha = 0.9; g.drawImage(stampCanvas(L.n), r.stamp[0] - 95, r.stamp[1] - 95, 190, 190); g.globalAlpha = 1; }
+    S.notes.forEach((ln, i) => hand(g, typeof ln === 'string' ? ln : ln.t, r.notes[0] + 4, r.notes[1] + 4 + i * 44, { size: 38 }));
+  } else {
+    S.tnote.forEach((ln, i) => hand(g, ln.t, 178 + 4, r.noteY + 4 + i * 50, { size: 48, color: ln.color, weight: ln.weight }));
+  }
+}
+
+function renderPage(s, side, live) {
+  if (s === 0) return side === 'L' ? frontLeft() : frontRight(lessons, QUIZ * 2);
+  if (s === QUIZ) return side === 'L' ? quizLeft(quiz, s * 2) : reportRight(tutor.report(), lessons, s * 2 + 1);
+  const L = lessons[s - 1];
+  const r = side === 'L' ? lessonLeft(L, getPredict(L.id), st[L.id], s * 2) : lessonRight(L, st[L.id], s * 2 + 1);
+  if (!live) bake(L, side, r);
+  return r;
+}
+
+function page(s, side, live = false, force = false) {
+  const key = side + s;
+  let e = cache.get(key);
+  if (!e) {
+    const r = renderPage(s, side, live);
+    const tex = new THREE.CanvasTexture(r.canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = maxAniso;
+    e = { tex, regions: r.regions, meta: r, live };
+    cache.set(key, e);
+  } else if (force || e.live !== live) {
+    const r = renderPage(s, side, live);
+    e.tex.image = r.canvas; e.tex.needsUpdate = true;
+    e.regions = r.regions; e.meta = r; e.live = live;
+  }
+  return e;
+}
+
+function prune() {
+  for (const [key, e] of cache) {
+    if (Math.abs(Number(key.slice(1)) - cur) > 1) { e.tex.dispose(); cache.delete(key); }
+  }
+}
+
+// ------------------------------------------------------------------------------------------
+// one open spread: its figure and the things that move on its pages
+// ------------------------------------------------------------------------------------------
+let cur = 0;
+let kit = {};
+let busy = true;
+let mode = 'spread';
+let holdFig = 0;
+let time = 0;
+
+const env = {
+  sound,
+  report: () => tutor.report(),
+  onLift: () => { holdFig = time + 2.6; setMode('figure'); },
+  onNotes: () => { kit.notesDirty = true; },
+  onExperiment: (key) => {
+    if (!kit.lesson) return;
+    const r = tutor.observe({ type: 'experiment', lesson: kit.lesson.id, key });
+    if (!r.repeat) { refreshNote(); updateMeter(); }
+  },
+  onChallenge: () => {
+    if (!kit.lesson) return;
+    const S = st[kit.lesson.id];
+    if (S.done) return;
+    S.done = true;
+    tutor.observe({ type: 'challenge', lesson: kit.lesson.id });
+    kit.stamp.thunk().then(() => { sound('stamp'); rig.bump(0.014); });
+    refreshNote(); updateMeter();
+  },
+  setOption: (id, i) => setOption(id, i),
+};
+
+function enter(s, { quick = false } = {}) {
+  cur = s;
+  const eL = page(s, 'L', true), eR = page(s, 'R', true);
+  book.setPage('L', eL.tex); book.setPage('R', eR.tex);
+  kit = { s };
+  const yL = book.topY('L'), yR = book.topY('R');
+  let fig = null;
+  if (s > 0 && s < QUIZ) {
+    const L = (kit.lesson = lessons[s - 1]), S = st[L.id];
+    kit.flap = new Flap('L', eL.meta.flap, yL);
+    if (S.lifted) kit.flap.shape(1);
+    kit.notes = new HandNote('L', eL.meta.notes, yL, { size: 38, lh: 44 });
+    kit.stamp = new Stamp('L', eL.meta.stamp, yL, L.n);
+    if (S.done) kit.stamp.show();
+    kit.tnoteRect = [178, eR.meta.noteY, 1230, Math.max(120, PGH - eR.meta.noteY - 96)];
+    kit.tnote = new HandNote('R', kit.tnoteRect, yR, { size: 48, lh: 50, tilt: -0.012 });
+    scene.add(kit.flap.group, kit.notes.mesh, kit.stamp.mesh, kit.tnote.mesh);
+    fig = new L.Figure(env);
+    fig.build();
+    for (const [id, v] of Object.entries(S.options)) fig.setOption(id, v);
+  } else if (s === QUIZ) {
+    if (!quiz.item && quiz.choice === null) loadQuestion();
+    page(s, 'L', true, true);
+    fig = new ReportFigure(env);
+    fig.build();
+  }
+  if (fig) {
+    fig.bakePen();
+    scene.add(fig.root);
+    fig.place(FIG_AT[0], yR + 0.002, FIG_AT[1]);
+    kit.figure = fig;
+    fig.reveal({ quick });
+  }
+  refreshNote(false);
+  updateUI();
+  setTimeout(prune, 400);
+}
+
+async function leave() {
+  hideCard();
+  setMode('spread');
+  if (kit.figure) { await kit.figure.retract(); kit.figure.dispose(); }
+  if (kit.lesson) {
+    const S = st[kit.lesson.id];
+    S.notes = kit.notes.lines.slice();
+    S.tnote = kit.tnote.lines.map((l) => (typeof l === 'string' ? { t: l } : l));
+  }
+  page(cur, 'L', false, true); page(cur, 'R', false, true);
+  for (const w of [kit.flap, kit.notes, kit.stamp, kit.tnote]) w?.dispose();
+  kit = {};
+}
+
+async function goTo(target, after) {
+  target = clamp(target, 0, N - 1);
+  if (busy || target === cur) return;
+  busy = true;
+  await leave();
+  const dir = Math.sign(target - cur), steps = Math.abs(target - cur);
+  if (steps > 1) sound('riffle');
+  for (let i = 0; i < steps; i++) {
+    const from = cur, to = cur + dir, last = i === steps - 1;
+    const tex = dir > 0
+      ? { front: page(from, 'R').tex, back: page(to, 'L').tex, under: page(to, 'R').tex }
+      : { back: page(from, 'L').tex, front: page(to, 'R').tex, under: page(to, 'L').tex };
+    if (last) sound('page');
+    await book.turn(dir, tex, last ? 0.9 : 0.3, last ? ease.inOut : ease.inOutSine);
+    cur = to;
+  }
+  enter(target);
+  busy = false;
+  after?.();
+}
+
+// ------------------------------------------------------------------------------------------
+// what the reader can do on a page
+// ------------------------------------------------------------------------------------------
+function redraw(side) { page(cur, side, true, true); }
+
+function choose(i) {
+  const L = kit.lesson, S = st[L.id];
+  if (S.choice !== null) return;
+  S.choice = i;
+  tutor.observe({ type: 'predict', lesson: L.id, choice: i });
+  sound('tick');
+  redraw('L');
+  kit.flap.refuse();
+  updateMeter();
+}
+
+async function liftFlap() {
+  const L = kit.lesson, S = st[L.id];
+  if (S.lifted || kit.lifting) return;
+  if (S.choice === null) {
+    sound('no');
+    kit.flap.refuse();
+    flashCard({ k: 'Not yet', html: 'Tick one of the three answers first. A guess you commit to teaches more than an answer you read.' });
+    return;
+  }
+  kit.lifting = true;
+  S.lifted = true;
+  redraw('L');
+  sound('flap');
+  holdFig = 0; setMode('read');
+  tutor.observe({ type: 'explain', lesson: L.id });
+  await kit.flap.lift();
+  kit.lifting = false;
+  refreshNote(); updateMeter();
+}
+
+function setOption(id, i) {
+  const L = kit.lesson;
+  if (!L) return;
+  st[L.id].options[id] = i;
+  kit.figure?.setOption(id, i);
+  sound('tick');
+  redraw('R');
+}
+
+/** The tutor's pencilled note under the figure: what it thinks you believe, and what to try. */
+function refreshNote(write = true) {
+  if (!kit.lesson || !kit.tnote) return;
+  const S = st[kit.lesson.id];
+  if (!S.lifted) { kit.stage = null; return; }
+  const note = tutor.noteFor(kit.lesson.id);
+  const lines = note.lines.map((t) => ({ t }));
+  if (note.stage) lines.push({ t: 'show me', color: ACCENT, weight: 700, underline: true });
+  kit.stage = note.stage;
+  const key = JSON.stringify(lines);
+  if (key === kit.noteKey) return;
+  kit.noteKey = key;
+  if (write) kit.tnote.rewrite(lines); else kit.tnote.set(lines, { write: false });
+}
+
+function loadQuestion() {
+  const it = tutor.nextItem();
+  const asked = tutor.state.asked.length;
+  const L = it && lessons.find((l) => l.id === it.lesson);
+  quiz.item = it; quiz.choice = null; quiz.index = asked + 1; quiz.answered = asked;
+  quiz.left = it ? 18 - asked - 1 : 0;
+  quiz.tag = L ? `Class ${L.cls}  ·  ${L.chapterTitle}` : it ? it.lesson : '';
+}
+
+function answerQuiz(i) {
+  if (!quiz.item || quiz.choice !== null) return;
+  quiz.choice = i;
+  const r = tutor.observe({ type: 'quiz', item: quiz.item.id, choice: i });
+  quiz.answered = tutor.state.asked.length;
+  sound(r.correct ? 'chime' : 'no');
+  redraw('L'); redraw('R');
+  kit.figure?.sync?.();
+  updateMeter();
+}
+
+function clickRegion(r) {
+  switch (r.kind) {
+    case 'option': return choose(r.index);
+    case 'flap': return liftFlap();
+    case 'choice': return setOption(r.option, r.index);
+    case 'goto': return goTo(r.spread);
+    case 'quizopt': return answerQuiz(r.index);
+    case 'next': sound('tick'); loadQuestion(); return redraw('L');
+    case 'stage': setMode('figure'); holdFig = time + 6; return kit.figure?.stage(kit.stage);
+    case 'recommend': {
+      const L = lessons.find((l) => l.id === r.lesson);
+      if (L) goTo(L.n, () => { if (r.stage) wait(3.2).then(() => { if (kit.lesson?.id === L.id) { holdFig = time + 6; setMode('figure'); kit.figure?.stage(r.stage); } }); });
+      return;
+    }
+    case 'turn': return goTo(cur + r.dir);
+    default:
+  }
+}
+
+// ------------------------------------------------------------------------------------------
+// the little interface on top: where you are, how you are doing, and text large enough to read
+// ------------------------------------------------------------------------------------------
+ui.innerHTML = `
+  <div class="pill" id="capsule">
+    <button id="prev" aria-label="Previous page">‹</button>
+    <div class="where" id="where" title="Contents"><small></small><b></b></div>
+    <button id="next" aria-label="Next page">›</button>
+  </div>
+  <div class="pill" id="meter" title="What the book predicts you would score on a fresh question">
+    <svg viewBox="0 0 32 32"><circle class="track" cx="16" cy="16" r="12"/><circle class="arc" cx="16" cy="16" r="12" stroke-dasharray="75.4" stroke-dashoffset="75.4"/></svg>
+    <span></span><small>predicted</small>
+  </div>
+  <div id="card"></div>`;
+document.body.classList.add('hidden-ui');
+const $ = (id) => document.getElementById(id);
+$('prev').onclick = () => goTo(cur - 1);
+$('next').onclick = () => goTo(cur + 1);
+$('where').onclick = () => goTo(0);
+$('meter').onclick = () => goTo(QUIZ);
+
+function updateUI() {
+  const small = $('where').querySelector('small'), b = $('where').querySelector('b');
+  if (cur === 0) { small.textContent = 'Prayog'; b.textContent = 'Contents'; }
+  else if (cur === QUIZ) { small.textContent = 'The reader'; b.textContent = 'Check yourself'; }
+  else { const L = lessons[cur - 1]; small.textContent = `Class ${L.cls} · Chapter ${L.chapter}`; b.textContent = L.title; }
+  $('prev').disabled = cur === 0; $('next').disabled = cur === N - 1;
+  updateMeter();
+}
+
+function updateMeter() {
+  const r = tutor.report();
+  const p = r.readiness;
+  $('meter').querySelector('.arc').style.strokeDashoffset = String(75.4 * (1 - p));
+  $('meter').querySelector('span').textContent = `${Math.round(p * 100)}%`;
+}
+
+const card = $('card');
+let cardTimer = 0;
+function showCard(c, x, y) {
+  card.innerHTML = `${c.k ? `<div class="k">${c.k}</div>` : ''}${c.big ? `<div class="big">${c.big}</div>` : ''}<div>${c.html || ''}</div>`;
+  const w = Math.min(430, innerWidth * 0.46);
+  card.style.left = `${clamp(x + 22, 12, innerWidth - w - 24)}px`;
+  card.style.top = 'auto';
+  card.style.bottom = `${clamp(innerHeight - y + 18, 80, innerHeight - 120)}px`;
+  card.classList.add('on');
+}
+function hideCard() { card.classList.remove('on'); clearTimeout(cardTimer); }
+function flashCard(c) {
+  showCard(c, pointer.x, pointer.y);
+  clearTimeout(cardTimer);
+  cardTimer = setTimeout(hideCard, 2600);
+}
+
+// ------------------------------------------------------------------------------------------
+// pointer: read the page under the cursor, grab parts of the figure
+// ------------------------------------------------------------------------------------------
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const pointer = { x: 0, y: 0, down: false, moved: 0, drag: null, zone: 'desk', region: null };
+const tmp = new THREE.Vector3(), p0 = new THREE.Vector3(), pl = new THREE.Vector3();
+
+function setRay(e) {
+  pointer.x = e.clientX; pointer.y = e.clientY;
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  rig.pointer.set(ndc.x, -ndc.y);
+  ray.setFromCamera(ndc, rig.camera);
+}
+
+function pickFigure() {
+  const fig = kit.figure;
+  if (!fig?.live || !fig.proxies.length) return null;
+  const hit = ray.intersectObjects(fig.proxies, true)[0];
+  return hit ? { entry: hit.object.userData.hit, point: hit.point } : null;
+}
+
+function pickPage() {
+  const hit = ray.intersectObjects([book.pageL, book.pageR], false)[0];
+  if (!hit) return null;
+  const side = hit.object === book.pageL ? 'L' : 'R';
+  const px = hit.uv.x * PGW, py = (1 - hit.uv.y) * PGH;
+  const e = cache.get(side + cur);
+  let region = null;
+  if (side === 'R' && kit.stage && kit.tnoteRect) {
+    const [x, y, w, h] = kit.tnoteRect;
+    if (px >= x && px <= x + w && py >= y && py <= y + h) region = { kind: 'stage', rect: kit.tnoteRect };
+  }
+  if (!region && e) region = e.regions.find((r) => px >= r.rect[0] && px <= r.rect[0] + r.rect[2] && py >= r.rect[1] && py <= r.rect[1] + r.rect[3]) || null;
+  if (!region) {
+    if (side === 'R' && px > PGW - 100 && cur < N - 1) region = { kind: 'turn', dir: 1, rect: [0, 0, 0, 0] };
+    if (side === 'L' && px < 100 && cur > 0) region = { kind: 'turn', dir: -1, rect: [0, 0, 0, 0] };
+  }
+  return { side, px, py, region };
+}
+
+/** Where the pointer's ray meets the plane a part is dragged in, in figure coordinates. */
+function dragPoint(entry, at, out) {
+  const o = ray.ray.origin, d = ray.ray.direction;
+  const t = entry.plane === 'xy' ? (at.z - o.z) / d.z : (at.y - o.y) / d.y;
+  if (!isFinite(t) || t < 0) return null;
+  tmp.copy(d).multiplyScalar(t).add(o);
+  return kit.figure.local(tmp, out);
+}
+
+function hover() {
+  const f = pickFigure();
+  if (f) {
+    pointer.zone = 'figure'; pointer.region = null;
+    canvas.style.cursor = f.entry.kind === 'drag' ? 'grab' : 'pointer';
+    hideCard();
+    return;
+  }
+  const p = pickPage();
+  if (!p) { pointer.zone = 'desk'; pointer.region = null; canvas.style.cursor = 'default'; hideCard(); return; }
+  pointer.zone = p.side === 'R' && p.py < FIG_TEXT_Y - 40 && kit.figure ? 'figure' : 'page';
+  pointer.region = p.region;
+  const clickable = p.region && p.region.kind !== 'read' && p.region.kind !== 'none';
+  canvas.style.cursor = clickable ? 'pointer' : 'default';
+  if (p.region?.card && mode !== 'figure') showCard(p.region.card, pointer.x, pointer.y); else if (!cardTimer) hideCard();
+}
+
+canvas.addEventListener('pointermove', (e) => {
+  setRay(e);
+  if (busy) return;
+  const d = pointer.drag;
+  if (d) {
+    pointer.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+    if (d.entry.kind === 'drag' && pointer.moved > 4) {
+      const p = dragPoint(d.entry, d.at, pl);
+      if (p) d.entry.onMove?.(p, p0);
+      if (d.entry.ring) d.entry.ring.used = true;
+    }
+    return;
+  }
+  hover();
+});
+
+canvas.addEventListener('pointerdown', (e) => {
+  unlock();
+  setRay(e);
+  pointer.down = true; pointer.moved = 0;
+  if (busy) return;
+  const f = pickFigure();
+  if (f) {
+    const at = f.entry.target.getWorldPosition(new THREE.Vector3());
+    pointer.drag = { entry: f.entry, at };
+    dragPoint(f.entry, at, p0);
+    f.entry.onStart?.(p0);
+    canvas.setPointerCapture(e.pointerId);
+    canvas.style.cursor = f.entry.kind === 'drag' ? 'grabbing' : 'pointer';
+    hideCard();
+    setMode('figure');
+  }
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  setRay(e);
+  pointer.down = false;
+  const d = pointer.drag;
+  pointer.drag = null;
+  if (busy) return;
+  if (d) {
+    canvas.releasePointerCapture?.(e.pointerId);
+    if (pointer.moved <= 4) { (d.entry.tap || d.entry.onTap)?.(); if (d.entry.ring) d.entry.ring.used = true; }
+    else d.entry.onEnd?.();
+    hover();
+    return;
+  }
+  if (pointer.moved > 6) return;
+  const p = pickPage();
+  if (p?.region) clickRegion(p.region);
+  else if (p && p.side === 'L') setMode(mode === 'read' ? 'spread' : 'read');
+  else if (p && p.side === 'R' && p.py < FIG_TEXT_Y - 40 && kit.figure) setMode('figure');
+  else setMode('spread');
+});
+
+canvas.addEventListener('pointerleave', () => { pointer.zone = 'desk'; hideCard(); });
+
+addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === 'PageDown') goTo(cur + 1);
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') goTo(cur - 1);
+  else if (e.key === 'Home') goTo(0);
+  else if (e.key === 'End') goTo(QUIZ);
+  else if (e.key === 'Escape') { holdFig = 0; setMode('spread'); }
+  else if (e.key === ' ' || e.key === 'Enter') { kit.figure?.fire?.(); e.preventDefault(); }
+});
+
+// ------------------------------------------------------------------------------------------
+// camera: push in on the figure while the reader is with it, ease back for the text
+// ------------------------------------------------------------------------------------------
+const figPose = pose([0, 0, 0], 3, 0, 0.6);
+function setMode(m) {
+  if (m === 'figure' && !kit.figure) m = 'spread';
+  mode = m;
+  if (m === 'figure') {
+    const f = kit.figure.wide || kit.figure.focus;
+    figPose.target.copy(f.target).add(kit.figure.origin);
+    figPose.dist = f.dist; figPose.az = f.az; figPose.el = f.el;
+    rig.go(figPose, 2.6);
+  } else rig.go(POSE[m], m === 'read' ? 2.8 : 2.4);
+}
+
+let dwellIn = 0, dwellOut = 0;
+function attention(dt) {
+  if (busy) return;
+  const on = pointer.zone === 'figure' || !!pointer.drag;
+  dwellIn = on ? dwellIn + dt : 0;
+  dwellOut = on ? 0 : dwellOut + dt;
+  if (mode !== 'figure' && dwellIn > 0.22 && kit.figure?.live) setMode('figure');
+  else if (mode === 'figure' && dwellOut > 0.55 && time > holdFig) setMode(pointer.zone === 'page' ? 'spread' : 'spread');
+  else if (mode === 'figure' && kit.figure?.wide !== kit._wide) { kit._wide = kit.figure?.wide; setMode('figure'); }
+}
+
+// ------------------------------------------------------------------------------------------
+// opening: a dark room, the lamp, the book
+// ------------------------------------------------------------------------------------------
+async function intro() {
+  veil.classList.add('gone');
+  await wait(0.5);
+  sound('click');
+  // an old bulb never just switches on
+  await tween(0.5, (k, raw) => stage.setLamp(raw < 0.22 ? raw * 3.2 : raw < 0.36 ? 0.3 : k), ease.out);
+  rig.go(POSE.closed, 1.5);
+  await wait(1.25);
+  sound('cover');
+  rig.go(POSE.spread, 1.9);
+  await tween(1.2, (k) => book.setOpen(k), ease.inOut);
+  rig.bump(0.01);
+  document.body.classList.remove('hidden-ui');
+  await wait(0.25);
+  busy = false;
+  await goTo(1);
+}
+
+function begin(fresh) {
+  if (fresh) { tutor.reset(); readFlags(); }
+  unlock();
+  intro();
+}
+
+async function boot() {
+  await loadFonts();
+  const start = params.has('s') ? clamp(Number(params.get('s')) || 0, 0, N - 1) : null;
+  cur = start ?? 0;
+  book.setSpread(cur);
+  book.setPage('L', page(cur, 'L').tex);
+  book.setPage('R', page(cur, 'R').tex);
+
+  if (start !== null) {
+    // straight to a page: for development and for recovering mid-demo
+    stage.setLamp(1); book.setOpen(1); rig.snap(POSE.spread);
+    veil.style.display = 'none';
+    document.body.classList.remove('hidden-ui');
+    enter(cur, { quick: true });
+    busy = false;
+  } else {
+    stage.setLamp(0); book.setOpen(0); rig.snap(POSE.lamp);
+    const hint = $('veilHint');
+    veil.classList.add('ready');
+    if (tutor.report().answered > 0) {
+      hint.innerHTML = 'welcome back &nbsp;·&nbsp; <u id="again">continue</u> &nbsp;·&nbsp; <u id="anew">start as a new reader</u>';
+      $('again').onclick = (e) => { e.stopPropagation(); begin(false); };
+      $('anew').onclick = (e) => { e.stopPropagation(); begin(true); };
+    } else {
+      hint.textContent = 'click to switch on the lamp';
+      veil.addEventListener('click', () => begin(false), { once: true });
+    }
+  }
+}
 
 function resize() {
   pipe.resize(innerWidth, innerHeight);
@@ -53,20 +599,40 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-addEventListener('pointermove', (e) => rig.pointer.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1));
-
-document.getElementById('veil').classList.add('gone');
-
-let last = performance.now(), time = 0;
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now; time += dt;
+let last = performance.now(), noteClock = 0;
+function advance(dt) {
+  time += dt;
   updateTweens(dt);
+  const fig = kit.figure;
+  if (fig) {
+    fig.tick(dt, rig.camera);
+    noteClock += dt;
+    if (fig.live && kit.notes && noteClock > 0.12) {
+      noteClock = 0;
+      const lines = fig.notes();
+      const key = lines.join('|');
+      if (key !== kit.notesKey) { kit.notesKey = key; kit.notes.set(lines); }
+    }
+  }
+  attention(dt);
   rig.update(dt);
   pipe.render(scene, rig.camera, time, dt);
+}
+let manual = false;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!manual) advance(dt);
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+/** Step the book forward by hand at a fixed rate: for tests and for capturing stills. */
+async function run(seconds, dt = 1 / 60) {
+  manual = true;
+  for (let t = 0; t < seconds; t += dt) { advance(dt); await null; await null; }
+  manual = false;
+}
 
-// handy while building
-window.__prayog = { scene, book, rig, stage, pipe, pose };
+boot().then(() => requestAnimationFrame(frame));
+
+// handy while building and for the demo
+window.__prayog = { scene, book, rig, stage, pipe, tutor, goTo, POSE, run, setMode, pointer, get kit() { return kit; }, get cur() { return cur; } };

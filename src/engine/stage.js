@@ -163,7 +163,7 @@ export function buildStage(scene, renderer) {
   scene.add(lamp);
 
   // The light that does the work. It sits higher than the visible lamp so shadows stay short and legible.
-  const key = new THREE.SpotLight(0xffe0b0, 0, 0, 0.6, 0.95, 2);
+  const key = new THREE.SpotLight(0xffecd4, 0, 0, 0.62, 0.95, 1.4);
   key.position.set(-1.35, 4.7, -2.9);
   key.target.position.set(0.15, 0, 0.1);
   key.castShadow = true;
@@ -183,7 +183,7 @@ export function buildStage(scene, renderer) {
   const fill = new THREE.HemisphereLight(0x9fb2d8, 0x2a1a10, 0.05);
   scene.add(fill);
 
-  const KEY = 150, POOL = 5.5;
+  const KEY = 34, POOL = 5.5;
   const stage = {
     desk, lamp, key, pool, fill, level: 0,
     /** 0 = dark room, 1 = lamp fully on. */

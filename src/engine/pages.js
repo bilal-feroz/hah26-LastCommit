@@ -82,8 +82,8 @@ export function lessonLeft(lesson, predict, st, pageNo) {
   const base = y + 22 + asc;
   const drawn = mathBox(g, lesson.equation, 76 * eqScale);
   drawn.draw(LX0 + 18, base);
-  flow(g, lesson.eqWords, LX0 + 18, base + desc + 14, LW - 30, { size: 25, italic: true, color: INK2 });
-  if (lesson.eqUnits) flow(g, lesson.eqUnits, LX0 + 18, base + desc + 48, LW - 30, { size: 20, color: INK3 });
+  flow(g, lesson.eqWords, LX0 + 18, base + desc + 12, LW - 30, { size: 27, italic: true, color: INK });
+  if (lesson.eqUnits) flow(g, lesson.eqUnits, LX0 + 18, base + desc + 49, LW - 30, { size: 21, color: INK2 });
   regions.push({ kind: 'read', rect: [LX0 - 14, y, LW + 28, cardH], card: { k: 'The equation', big: mathText(lesson.equation), html: `${toHtml(lesson.eqWords)}${lesson.eqUnits ? `<br><span style="opacity:.6;font-size:.82em">${toHtml(lesson.eqUnits)}</span>` : ''}` } });
   const eqY = y;
   y += cardH + 26;
@@ -244,7 +244,7 @@ export function frontRight(lessons, quizPage) {
       label(g, `Class ${cls}`, RX0 + 60, y, { size: 17 });
       y += 44;
     }
-    const page = 2 + (L.n - 1) * 2 + 2;
+    const page = L.n * 2;
     g.font = font(31, { weight: 500 }); g.fillStyle = INK2;
     g.fillText(`Ch ${L.chapter}`, RX0 + 60, y + 34);
     g.font = font(37, { weight: 650 }); g.fillStyle = INK;
@@ -369,7 +369,7 @@ export function reportRight(report, lessons, pageNo) {
     label(g, 'Read next', RX0, y, { size: 15 });
     y += 30;
     const ry = y;
-    y += flow(g, `**${L ? L.title : ''}**, page ${L ? 2 + (L.n - 1) * 2 + 2 : ''}.  *${report.recommend.reason}*`, RX0, y, RW - 150, { size: 31, lh: 41 }) + 8;
+    y += flow(g, `**${L ? L.title : ''}**, page ${L ? L.n * 2 : ''}.  *${report.recommend.reason}*`, RX0, y, RW - 150, { size: 31, lh: 41 }) + 8;
     hand(g, 'take me there', RX1 - 300, y - 2, { size: 46, weight: 700 });
     arrow(g, RX1 - 70, y + 26, RX1 - 10, y + 26);
     regions.push({ kind: 'recommend', lesson: report.recommend.lesson, stage: report.recommend.stage, rect: [RX0 - 10, ry - 6, RW + 20, y - ry + 66], card: { k: 'Read next', html: toHtml(report.recommend.reason) } });

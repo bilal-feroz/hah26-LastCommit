@@ -94,17 +94,19 @@ void main() {
   vec3 n = normalize(vNFig);
   if (!gl_FrontFacing) n = -n;
 
-  float lit = smoothstep(-0.3, 0.8, dot(n, uKeyDir));
-  float shadow = getShadowMask();
-  float tone = clamp(lit * mix(0.36, 1.0, shadow) - uShade, 0.0, 1.0);
+  // Faces turned from the lamp get one layer of hatching, never black: this is a drawing, not a render.
+  float ndl = dot(n, uKeyDir);
+  float lit = smoothstep(-0.35, 0.6, ndl);
+  float shadow = mix(1.0, getShadowMask(), smoothstep(0.02, 0.3, ndl));
+  float tone = clamp(mix(0.47, 1.0, lit) * mix(0.5, 1.0, shadow) - uShade, 0.0, 1.0);
 
-  float w1 = smoothstep(0.80, 0.25, tone) * 0.21;
-  float w2 = smoothstep(0.38, 0.04, tone) * 0.19;
+  float w1 = smoothstep(0.84, 0.2, tone) * 0.2;
+  float w2 = smoothstep(0.3, 0.02, tone) * 0.18;
   float h = 0.0;
   if (w1 > 0.002) h = strokes(vFig, n, normalize(vec3(1.0, 0.8, 0.6)), normalize(vec3(0.2, 1.0, -0.7)), uHatch, w1);
   if (w2 > 0.002) h = max(h, strokes(vFig, n, normalize(vec3(-0.7, 0.75, 0.85)), normalize(vec3(1.0, 0.3, 0.2)), uHatch * 0.91, w2));
 
-  vec3 paper = uPaper * uTint * mix(0.80, 1.0, smoothstep(0.05, 0.85, tone));
+  vec3 paper = uPaper * uTint * mix(0.84, 1.0, smoothstep(0.1, 0.9, tone));
   vec3 col = mix(paper, uInkCol, h * 0.84);
   gl_FragColor = vec4(col, alpha);
 }`;

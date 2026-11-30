@@ -99,7 +99,7 @@ export class Figure {
     if (o.rot) mesh.rotation.set(...o.rot);
     (o.parent || this.energy).add(mesh);
     this.fades.push({ mat: m, base: o.opacity ?? 1 });
-    m.opacity = 0;
+    m.opacity = (o.opacity ?? 1) * this._ov;
     return mesh;
   }
 
@@ -120,6 +120,7 @@ export class Figure {
     l.renderOrder = o.order ?? 5;
     (o.parent || (o.glow ? this.energy : this.overlay)).add(l);
     this.fades.push({ mat: m, base: o.opacity ?? 1 });
+    m.opacity = (o.opacity ?? 1) * this._ov;
     return l;
   }
 
@@ -157,10 +158,11 @@ export class Figure {
     s.set = (next) => {
       if (next === cur) return;
       cur = next;
-      tex.image = textCanvas(next, o); tex.needsUpdate = true; fit();
+      tex.dispose(); tex.image = textCanvas(next, o); tex.needsUpdate = true; fit();
     };
     (o.parent || this.overlay).add(s);
     this.fades.push({ mat: m, base: o.opacity ?? 1 });
+    m.opacity = (o.opacity ?? 1) * this._ov;
     return s;
   }
 
@@ -261,19 +263,22 @@ export class Figure {
 
   /** The pen draws the figure flat on the page, then it stands up. */
   async reveal({ quick = false } = {}) {
+    this._gone = false;
     this.root.visible = true;
     this.setLift(0); this._fade(0);
     inkU.uFill.value = 0; inkU.uPen.value = 0;
     this.env.sound?.('pen', quick ? 0.5 : 1.7);
-    await tween(quick ? 0.5 : 1.7, (k) => { inkU.uPen.value = k * 1.02; }, ease.inOutSine);
+    await (this._tw = tween(quick ? 0.5 : 1.7, (k) => { inkU.uPen.value = k * 1.02; }, ease.inOutSine));
+    if (this._gone) return;
     inkU.uPen.value = 1.05;
     this.env.sound?.('lift');
     this.env.onLift?.(this);
-    await tween(quick ? 0.45 : 0.95, (k, raw) => {
+    await (this._tw = tween(quick ? 0.45 : 0.95, (k, raw) => {
       this.setLift(k);
       inkU.uFill.value = smoothstep(0, 0.5, raw);
       this._fade(smoothstep(0.55, 1, raw));
-    }, ease.outBack);
+    }, ease.outBack));
+    if (this._gone) return;
     this.setLift(1); inkU.uFill.value = 1; this._fade(1);
     this.live = true;
     this.onLive?.();
@@ -282,6 +287,8 @@ export class Figure {
   /** Sink back into the paper before the page turns. */
   async retract() {
     this.live = false;
+    this._gone = true;
+    this._tw?.cancel?.();
     const f0 = this._ov, l0 = this.lift, u0 = inkU.uFill.value;
     await tween(0.32, (k) => {
       this._fade(f0 * (1 - k));

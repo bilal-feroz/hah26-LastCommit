@@ -6,8 +6,8 @@ import { mulberry32 } from './util.js';
 export const SERIF = '"Source Serif 4 Variable", "Source Serif 4", Georgia, serif';
 export const HAND = '"Caveat Variable", "Caveat", "Segoe Print", cursive';
 export const INK = '#1c2433';
-export const INK2 = 'rgba(28, 36, 51, 0.64)';
-export const INK3 = 'rgba(28, 36, 51, 0.40)';
+export const INK2 = 'rgba(28, 36, 51, 0.76)';
+export const INK3 = 'rgba(28, 36, 51, 0.5)';
 export const ACCENT = '#a23b2a';
 export const PENCIL = '#2c3f66';
 
