@@ -236,6 +236,25 @@ export function glowMaterial(color, strength = 3.2, opts = {}) {
   return new THREE.MeshBasicMaterial({ color: c, toneMapped: false, transparent: true, opacity: 1, ...opts });
 }
 
+/**
+ * Decode a material's colour map from sRGB in its shader instead of at upload.
+ * Chrome sends an sRGB canvas texture to the GPU through a slow path (tens of milliseconds for a page);
+ * the same canvas as plain RGBA goes in about a millisecond. Pages, notes and flaps are redrawn while
+ * things are moving, so they use this and leave their textures with no colour space set.
+ */
+export function decodeMapInShader(material) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+#ifdef USE_MAP
+  vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+  sampledDiffuseColor.rgb = mix( sampledDiffuseColor.rgb / 12.92, pow( ( sampledDiffuseColor.rgb + 0.055 ) / 1.055, vec3( 2.4 ) ), step( 0.04045, sampledDiffuseColor.rgb ) );
+  diffuseColor *= sampledDiffuseColor;
+#endif`);
+  };
+  material.customProgramCacheKey = () => 'map-srgb-in-shader';
+  return material;
+}
+
 export const COLORS = {
   ink: 0x121722,
   electron: 0x2f7bff,   // moving charge

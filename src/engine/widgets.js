@@ -6,6 +6,7 @@ import { PW, PH, PAGE_PX } from './book.js';
 import { flapFace } from './pages.js';
 import { hand, font, HAND, ACCENT, PENCIL, paper } from './type.js';
 import { tween, ease, clamp, TAU, mulberry32 } from './util.js';
+import { decodeMapInShader } from './ink.js';
 
 /** Page pixel -> position on the open book (x, z); y is supplied by the book. */
 export function pagePoint(side, px, py) {
@@ -51,8 +52,8 @@ export class Flap {
 
     this.canvas = flapFace(pw, ph);
     const tex = new THREE.CanvasTexture(this.canvas);
-    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    this.front = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 }));
+    tex.anisotropy = 8;
+    this.front = new THREE.Mesh(geo, decodeMapInShader(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 })));
     this.back = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xe9dfc8, roughness: 0.95, side: THREE.BackSide }));
     this.front.castShadow = true; this.front.receiveShadow = true; this.back.receiveShadow = true;
     this.front.material.shadowSide = THREE.DoubleSide;
@@ -106,9 +107,9 @@ export class HandNote {
     this.canvas.width = Math.round(rect[2]); this.canvas.height = Math.round(rect[3]);
     this.g = this.canvas.getContext('2d');
     this.tex = new THREE.CanvasTexture(this.canvas);
-    this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 8;
+    this.tex.anisotropy = 8;
     this.mesh = pagePlane(side, rect, y + 0.0012);
-    this.mesh.material = new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false, toneMapped: false, color: 0xd9d2c0 });
+    this.mesh.material = decodeMapInShader(new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false, toneMapped: false, color: 0xd9d2c0 }));
     this.mesh.renderOrder = 2;
     this.lines = [];
     this.shown = [];       // per line: fraction written so far
@@ -214,9 +215,8 @@ export class Stamp {
     const s = 190;
     this.canvas = stampCanvas(n);
     const tex = new THREE.CanvasTexture(this.canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
     this.mesh = pagePlane(side, [centre[0] - s / 2, centre[1] - s / 2, s, s], y + 0.0013);
-    this.mesh.material = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, color: 0xd8cfc0 });
+    this.mesh.material = decodeMapInShader(new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, color: 0xd8cfc0 }));
     this.mesh.renderOrder = 2;
     this.rect = [centre[0] - s / 2, centre[1] - s / 2, s, s];
   }

@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { clamp, lerp, smooth, ease, tween, mulberry32 } from './util.js';
+import { decodeMapInShader } from './ink.js';
 
 export const PW = 1.5;            // page width  (world units, x)
 export const PH = 2.0;            // page height (world units, z)
@@ -158,7 +159,8 @@ export class Book {
     const clothMat = new THREE.MeshStandardMaterial({ map: cloth, roughness: 0.88, metalness: 0 });
     const boardGeo = new THREE.BoxGeometry(PW + OVER, BOARD, PH + OVER * 2);
     const edgeMat = edgeMaterial();
-    const paperMat = () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, metalness: 0 });
+    // page images are redrawn often, so their textures skip the slow sRGB upload (see decodeMapInShader)
+    const paperMat = () => decodeMapInShader(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, metalness: 0 }));
 
     // ---- right half: fixed on the desk ----
     this.right = new THREE.Group();
