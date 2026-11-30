@@ -231,6 +231,26 @@ export class Figure {
     return r;
   }
 
+  /** A ring that opens and fades where something has just happened: a landing, a contact, a hit. */
+  pulse(at, { size = 0.12, color = '#1c2433', dur = 0.45 } = {}) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 96;
+    const g = c.getContext('2d');
+    g.strokeStyle = color; g.lineWidth = 5;
+    g.beginPath(); g.arc(48, 48, 40, 0, TAU); g.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    const m = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false });
+    const s = new THREE.Sprite(m);
+    s.position.copy(at.isVector3 ? at : V(...at));
+    s.renderOrder = 9;
+    this.overlay.add(s);
+    tween(dur, (k) => {
+      const r = size * (0.25 + 0.75 * k);
+      s.scale.set(r, r, 1);
+      m.opacity = 0.85 * (1 - k) * this._ov;
+    }, ease.out).then(() => { s.removeFromParent(); tex.dispose(); m.dispose(); });
+  }
+
   // ------------------------------------------------------------------ entrance and exit
   place(x, y, z) { this.origin.set(x, y, z); this.setLift(this.lift); }
 

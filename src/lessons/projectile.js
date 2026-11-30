@@ -180,6 +180,7 @@ class ProjectileFigure extends Figure {
     const R = (x - X0) / S;
     this.env.sound?.('land');
     this.ball.position.set(x, floor + BALL, 0);
+    this.pulse([x, floor + 0.004, 0], { size: 0.13 });
     f.pts.push(V(x, floor + BALL, 0));
     // the flight becomes a dashed ink arc; only the last few stay on the page
     const ghost = this.line(f.pts.map((p) => p.clone()), { dashed: true, dash: 0.016, gap: 0.014, width: 1.2, opacity: 0.55 });
@@ -198,6 +199,7 @@ class ProjectileFigure extends Figure {
     if (inCup) {
       this.ball.position.set(this.cupX, TOP + 0.026, 0);
       this.cupGlow.visible = true;
+      this.pulse([this.cupX, TOP + 0.03, 0], { size: 0.26, color: '#c8961e', dur: 0.7 });
       this.inFade.base = 1; this.inFade.mat.opacity = 1;
       this.env.sound?.('chime');
       if (f.th < rad(45)) this.sunk.low = true; else this.sunk.high = true;
