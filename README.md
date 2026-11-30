@@ -88,6 +88,7 @@ src/
     figure.js        base class for a figure: pen-drawn entrance, lift-off, callouts, drag/tap
     parts.js         shared parts: plate, wires, bead streams, vector arrows, dials
     widgets.js       answer flap that rolls up, self-writing pencil notes, rubber stamp
+  check.js           the physics self-check behind ?check=1
     camera.js        camera rig that glides between poses
     audio.js         every sound, synthesised with WebAudio (no audio files)
   lessons/           one file per lesson: its text, its apparatus, its physics
@@ -113,8 +114,15 @@ How the picture is made:
 - **The entrance.** Each figure starts squashed flat onto the page by a shear chosen to match the
   reading camera, so the flat drawing and the standing model coincide. A per-vertex "pen time"
   reveals the outlines in order; then the shear relaxes and the paper fill fades in.
+- **Printed, then inked, then real.** Every figure is first rendered flat from above and printed
+  onto its page, so the book reads as a normal textbook while you turn through it. On the open
+  page the pen re-inks that drawing and it stands up; when you leave, it sinks back into print.
 - **Attention.** The camera pushes in on the figure while the pointer is on it, and eases back to
   the spread for the text. Hovering any block of text shows it large enough for the back row.
+- **Nothing stutters while it moves.** Every shader variant the book will ever use is compiled
+  behind the opening veil. Page images are uploaded as plain RGBA and gamma-decoded in the shader,
+  which takes about 1 ms instead of the 60 ms Chrome needs for an sRGB canvas upload. Page images
+  for a turn are sent to the GPU before the leaf starts to move.
 
 ## 3. The AI / data component
 
@@ -203,6 +211,38 @@ Misconception detection at belief > 0.5: recall 0.805, precision 0.311 against a
 - The parameters (prior 0.25, slip 0.1, the likelihood ratios, the misconception priors of 0.2 to
   0.3) are our assumptions, not fitted values. Fitting them to real response logs is the next step.
 
+### Are the simulations right?
+
+A figure that looks right and computes wrong would teach the misconception it is meant to cure, so
+the book can check itself. Open it with `?check=1` (for example `http://localhost:5173/?check=1`)
+and it drives the real figures on the page, stepped at a fixed 1/60 s, and compares what they do
+with the closed-form result. Current output: **22 of 22 agree**.
+
+![The physics self-check panel](docs/screenshots/check.jpg)
+
+| Lesson | Check | Simulated | Formula |
+|---|---|---|---|
+| Projectile | range at 4 m/s, fired at 30° and at 60° | 1.4139 m and 1.4139 m | u² sin 2θ / g = 1.4139 m |
+| Projectile | time of flight, 5 m/s at 70° | 0.961 s | 2u sin θ / g = 0.959 s |
+| Orbit | far point of the 9.5 km/s orbit, in launch radii | 2.6107 | λ / (2 − λ) = 2.6106 |
+| Orbit | period at 9.5 km/s ÷ period of the circular orbit | 2.417 | Kepler III: 2.426 |
+| Pendulum | L = 0.994 m with cork, brass and lead bobs | 2.0018 s, all three | exact pendulum, 5° swing: 2.0020 s |
+| Pendulum | L = 0.62 m on the Moon | 3.8887 s | 3.8889 s |
+| Pendulum | L = 0.62 m, 40° swing | 1.6263 s | 1.6299 s (the small-angle formula would say 1.5804 s) |
+| Charges | ±2 μC at 0.3 m, then at 0.6 m | 0.4000 N, then exactly a quarter | k q₁q₂ / r² |
+| Charges | null point between +2 and +4 μC, 0.4 m apart | 0.1657 m from the smaller charge | r / (1 + √2) = 0.1657 m |
+| Induction | magnet at rest inside the coil | 0.0000 mV | 0 |
+| Induction | ∫ε dt for the same push made in 2 s and in 0.5 s | ratio 1.0000 | equal: the flux change is the same |
+| Induction | 200 turns against 100 turns, same push | ratio 2.0000 | ε ∝ N |
+| Lens | u = −15 cm, f = +10 cm | v = +30 cm, m = −2 | 1/v − 1/u = 1/f |
+| Lens | u = −8 cm (inside the focal length) | v = −40 cm, virtual and erect | same formula |
+
+The pendulum integrates the real equation θ″ = −(g/L) sin θ, which is why a wide swing takes
+measurably longer than the textbook formula predicts. The orbit uses a symplectic (leapfrog) step:
+for the orbits that stay near the page (up to 9.5 km/s) its energy drifts by less than one part in
+10⁵ over a revolution, and its angular momentum by less than one part in 10¹³. This check caught one real error during the event: the induced emf had
+been capped, which broke its proportionality to speed and to the number of turns.
+
 ## 4. Running it
 
 Requirements: Node.js 20 or newer and a browser with WebGL 2 (any recent Chrome, Edge, Firefox or
@@ -230,6 +270,7 @@ Using the book:
   performs the figure's main action. `Esc` steps back to the whole spread.
 - **Hover any text** to read it large. Click the left page to bring it closer.
 - Add `?s=3` to the address to open straight at spread 3 (useful mid-demo).
+- Add `?check=1` to run the physics self-check described above.
 
 No account, no server, no API key. Nothing is sent anywhere.
 
