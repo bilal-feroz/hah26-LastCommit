@@ -106,9 +106,9 @@ export function lessonLeft(lesson, predict, st, pageNo) {
   regions.push({ kind: 'read', rect: [LX0 - 10, qy, LW + 20, y - qy], card: { k: 'Predict before you touch anything', html: `<b>${toHtml(predict.q)}</b>` } });
   y += optionList(g, predict.options, LX0, y, LW, { chosen: st.choice, correct: predict.correct, reveal: st.lifted, kind: 'option', regions });
 
-  // the flap, and under it the answer
-  y += 22;
-  const flapH = Math.max(232, Math.min(300, PGH - 150 - y));
+  // the flap, and under it the answer (the gap leaves room for the flap once it is rolled up)
+  y += 46;
+  const flapH = Math.max(226, Math.min(300, PGH - 150 - y));
   const flap = [LX0 - 16, y, LW + 32, flapH];
   g.fillStyle = 'rgba(120, 92, 50, 0.07)';
   g.fillRect(...flap);
@@ -345,7 +345,7 @@ export function reportRight(report, lessons, pageNo) {
 
   label(g, 'Spotted in your answers', RX0, y, { size: 15 });
   y += 34;
-  const seen = report.misconceptions.filter((m) => m.status === 'active' || m.status === 'cleared' || m.status === 'watch')
+  const seen = report.misconceptions.filter((m) => m.status === 'active' || m.status === 'watch' || (m.status === 'cleared' && m.held))
     .sort((a, b) => b.belief - a.belief).slice(0, 4);
   if (!seen.length) {
     y += flow(g, 'Nothing yet. Make a prediction in any lesson and the book starts listening.', RX0, y, RW, { size: 29, italic: true, color: INK2, lh: 39 }) + 10;

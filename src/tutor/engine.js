@@ -345,6 +345,7 @@ export class Tutor {
       label: m.label,
       belief: s.mis[id].b,
       status: statusOf(s.mis[id]),
+      held: s.mis[id].peak > PARAMS.active, // was it ever more likely than not?
     }));
 
     // Where to send the reader next: the read lesson that most needs work, else the next unread one.
