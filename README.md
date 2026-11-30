@@ -278,8 +278,9 @@ with one fixed line written in our code, not by the model.
 **The key.** The Claude API key exists in one place, the server function's environment
 (`ANTHROPIC_API_KEY`). It is not in this repository, not in the built site, and never reaches the
 browser. The function accepts requests only from its own origin, limits each visitor to 40
-requests in five minutes, caps the whole deployment per hour, caps the length of every reply, and
-drops any step a figure does not have. Without a key, or without a network, the book says so to
+requests in five minutes and all visitors together to 900 an hour (counted per running instance of
+the function), caps the length of every reply, and drops any step a figure does not have. A spend
+limit on the key itself, set in the Anthropic Console, is the backstop. Without a key, or without a network, the book says so to
 nobody: it falls back to its own prepared reply for each answer and hides the ask line.
 
 **What leaves the device.** Only when the tutor is used, and only this: which lesson, which
