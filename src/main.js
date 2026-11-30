@@ -635,5 +635,14 @@ async function run(seconds, dt = 1 / 60) {
 
 boot().then(() => requestAnimationFrame(frame));
 
+/** Render one frame at a given size and return it as a JPEG data URL (for stills). */
+function snap(w, h) {
+  if (w) { pipe.resize(w, h); rig.setAspect(w / h); }
+  advance(0);
+  const url = canvas.toDataURL('image/jpeg', 0.93);
+  if (w) resize();
+  return url;
+}
+
 // handy while building and for the demo
-window.__prayog = { scene, book, rig, stage, pipe, tutor, goTo, POSE, run, setMode, pointer, canvas, THREE, regions: (side) => cache.get(side + cur)?.regions, st, get kit() { return kit; }, get cur() { return cur; } };
+window.__prayog = { scene, book, rig, stage, pipe, tutor, goTo, POSE, run, setMode, pointer, canvas, THREE, snap, regions: (side) => cache.get(side + cur)?.regions, st, get kit() { return kit; }, get cur() { return cur; } };
