@@ -39,6 +39,49 @@ export class CameraRig {
   /** Jump without animation (used before the intro starts). */
   snap(p) { this.go(p); const c = this.cur, g = this.goal; c.target.copy(g.target); c.dist = g.dist; c.az = g.az; c.el = g.el; c.fov = g.fov; this.apply(); }
 
+  // ---- the reader's own hand on the camera: turn, slide, come closer ----
+
+  /** Start from where the camera is now, not from wherever it was gliding to. */
+  hold() {
+    const c = this.cur, g = this.goal;
+    g.target.copy(c.target); g.dist = c.dist; g.az = c.az; g.el = c.el; g.fov = c.fov;
+    this.speed = 14;
+  }
+
+  /** Turn about the point being looked at. */
+  orbit(dAz, dEl) {
+    const g = this.goal;
+    g.az = clamp(g.az + dAz, -1.35, 1.35);
+    g.el = clamp(g.el + dEl, 0.14, 1.5);
+    this.speed = 14;
+  }
+
+  /** Slide the point being looked at across the desk: `right` and `up` are distances along the screen. */
+  pan(right, up) {
+    const g = this.goal, s = Math.sin(g.az), k = Math.cos(g.az);
+    g.target.x = clamp(g.target.x + right * k - up * s, -2.4, 2.4);
+    g.target.z = clamp(g.target.z - right * s - up * k, -2.0, 1.9);
+    this.speed = 14;
+  }
+
+  /** Come closer (k < 1) or step back, keeping the desk point `at` where it is on the screen. */
+  dolly(k, at) {
+    const g = this.goal, d0 = g.dist;
+    g.dist = clamp(g.dist * k, 0.85, 9.5);
+    const real = g.dist / d0;
+    if (at && real !== 1) {
+      g.target.x = clamp(at.x + (g.target.x - at.x) * real, -2.4, 2.4);
+      g.target.z = clamp(at.z + (g.target.z - at.z) * real, -2.0, 1.9);
+    }
+    this.speed = 14;
+  }
+
+  /** How far one screen pixel is on the desk at the present distance. */
+  perPixel(viewHeight) {
+    const d = this.goal.dist * lerp(1, this.fit, 0.92);
+    return (2 * d * Math.tan((this.goal.fov * Math.PI) / 360)) / Math.max(1, viewHeight);
+  }
+
   /** A small physical jolt, for the stamp landing or the book thudding open. */
   bump(amount = 0.02) { this.shake = Math.max(this.shake, amount); }
 
