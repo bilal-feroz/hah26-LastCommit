@@ -55,8 +55,6 @@ export class Figure {
     this.focus = pose([0, 0.16, 0.02], 2.55, -0.3, 0.62);
     this.wide = null;
     this._ov = 0;
-    this.overlay.visible = false;
-    this.energy.visible = false;
   }
 
   // ------------------------------------------------------------------ materials and solids
@@ -265,8 +263,9 @@ export class Figure {
 
   _fade(k) {
     this._ov = k;
+    // Labels and glows stay in the scene at zero opacity from the first frame, so their textures and
+    // shaders are ready long before the figure stands up: nothing is uploaded at the moment of lift.
     for (const f of this.fades) f.mat.opacity = f.base * k;
-    this.overlay.visible = this.energy.visible = k > 0.001;
   }
 
   /** The pen draws the figure flat on the page, then it stands up. */
@@ -336,6 +335,19 @@ export class Figure {
   notes() { return []; }
   setOption(id, i) { this.options[id] = i; }
   stage() {}
+
+  /**
+   * Take the figure away but keep its materials alive. Used for the copies built at start-up to
+   * warm the GPU: the renderer keeps a compiled shader only while some material still refers to it.
+   */
+  retire() {
+    this.root.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) if (m.map) m.map.dispose();
+    });
+    this.root.removeFromParent();
+  }
 
   dispose() {
     this.root.traverse((o) => {
