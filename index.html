@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Prayog · the physics book that performs its own experiments</title>
+<meta name="description" content="Prayog is an NCERT physics book for Class XI and XII whose diagrams draw themselves, lift off the page in 3D and respond to touch, with a tutor model that learns the reader." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d2a3f'/%3E%3Cellipse cx='16' cy='16' rx='10' ry='5.5' fill='none' stroke='%23d9a441' stroke-width='1.6' transform='rotate(-28 16 16)'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23f3ead6'/%3E%3C/svg%3E" />
+<style>
+  /* Critical styles inline so the first paint is already the dark desk, never a white flash. */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d0a08; color: #efe6d2; overscroll-behavior: none; }
+  canvas#stage { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+  #veil { position: fixed; inset: 0; display: grid; place-items: center; background: #0d0a08; z-index: 10; transition: opacity 1.1s ease; }
+  #veil.gone { opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="stage" tabindex="0" aria-label="Prayog: an open physics book on a desk. Use the arrow keys to turn pages."></canvas>
+<div id="ui"></div>
+<div id="veil" role="status" aria-live="polite">
+  <div class="mark">
+    <div class="word">Prayog</div>
+    <div class="rule"></div>
+    <div class="sub">Physics for Class XI &amp; XII, with the experiments inside</div>
+    <div class="hint" id="veilHint">setting the desk</div>
+  </div>
+</div>
+<noscript><p style="position:fixed;inset:auto 0 0 0;padding:12px;background:#fff;color:#111;text-align:center">Prayog needs JavaScript and WebGL to open the book.</p></noscript>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
