@@ -31,7 +31,7 @@ const ui = document.getElementById('ui');
 const pipe = new Pipeline(canvas);
 const scene = new THREE.Scene();
 const stage = buildStage(scene, pipe.renderer);
-const rig = new CameraRig(innerWidth / innerHeight);
+const rig = new CameraRig(innerHeight > 1 ? innerWidth / innerHeight : 16 / 9);
 
 const N = lessons.length + 2;          // front matter, the lessons, the closing spread
 const QUIZ = N - 1;
@@ -369,11 +369,11 @@ function showCard(c, x, y) {
   card.style.bottom = `${clamp(innerHeight - y + 18, 80, innerHeight - 120)}px`;
   card.classList.add('on');
 }
-function hideCard() { card.classList.remove('on'); clearTimeout(cardTimer); }
+function hideCard() { card.classList.remove('on'); clearTimeout(cardTimer); cardTimer = 0; }
 function flashCard(c) {
   showCard(c, pointer.x, pointer.y);
   clearTimeout(cardTimer);
-  cardTimer = setTimeout(hideCard, 2600);
+  cardTimer = setTimeout(hideCard, 2800);
 }
 
 // ------------------------------------------------------------------------------------------
@@ -386,7 +386,7 @@ const tmp = new THREE.Vector3(), p0 = new THREE.Vector3(), pl = new THREE.Vector
 
 function setRay(e) {
   pointer.x = e.clientX; pointer.y = e.clientY;
-  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ndc.set((e.clientX / Math.max(1, innerWidth)) * 2 - 1, -(e.clientY / Math.max(1, innerHeight)) * 2 + 1);
   rig.pointer.set(ndc.x, -ndc.y);
   ray.setFromCamera(ndc, rig.camera);
 }
@@ -470,7 +470,7 @@ canvas.addEventListener('pointerdown', (e) => {
     pointer.drag = { entry: f.entry, at };
     dragPoint(f.entry, at, p0);
     f.entry.onStart?.(p0);
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic or already released */ }
     canvas.style.cursor = f.entry.kind === 'drag' ? 'grabbing' : 'pointer';
     hideCard();
     setMode('figure');
@@ -484,7 +484,7 @@ canvas.addEventListener('pointerup', (e) => {
   pointer.drag = null;
   if (busy) return;
   if (d) {
-    canvas.releasePointerCapture?.(e.pointerId);
+    try { canvas.releasePointerCapture(e.pointerId); } catch { /* not captured */ }
     if (pointer.moved <= 4) { (d.entry.tap || d.entry.onTap)?.(); if (d.entry.ring) d.entry.ring.used = true; }
     else d.entry.onEnd?.();
     hover();
@@ -593,6 +593,7 @@ async function boot() {
 }
 
 function resize() {
+  if (innerWidth < 2 || innerHeight < 2) return;      // a hidden tab reports no size: keep the last one
   pipe.resize(innerWidth, innerHeight);
   rig.setAspect(innerWidth / innerHeight);
 }
@@ -635,4 +636,4 @@ async function run(seconds, dt = 1 / 60) {
 boot().then(() => requestAnimationFrame(frame));
 
 // handy while building and for the demo
-window.__prayog = { scene, book, rig, stage, pipe, tutor, goTo, POSE, run, setMode, pointer, canvas, THREE, get kit() { return kit; }, get cur() { return cur; } };
+window.__prayog = { scene, book, rig, stage, pipe, tutor, goTo, POSE, run, setMode, pointer, canvas, THREE, regions: (side) => cache.get(side + cur)?.regions, st, get kit() { return kit; }, get cur() { return cur; } };

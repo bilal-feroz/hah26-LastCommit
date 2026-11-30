@@ -34,6 +34,7 @@ const QUIZ_IDS = new Set(quizItems().map((item) => item.id));
 const NOTES = Object.freeze({
   right: ['Right call. Now prove it:', 'try the challenge on this page.'],
   wrong: ['Not quite. Lift the flap,', 'then try the challenge', 'and let the figure show you.'],
+  shown: ['The figure has shown you why.', 'Now make the idea yours:', 'try the challenge on this page.'],
   unpredicted: ['Make your prediction first,', 'then test it on the figure.'],
   review: ['Shaky on the questions.', 'Lift the flap, read the why,', 'then run the figure again.'],
   solid: ['This one looks solid.', "Turn the page when you're ready."],
@@ -283,7 +284,8 @@ export class Tutor {
       let lines;
       if (f.challenge) lines = NOTES.review;
       else if (f.predicted === null) lines = NOTES.unpredicted;
-      else lines = f.predicted === getPredict(lessonId).correct ? NOTES.right : NOTES.wrong;
+      else if (f.predicted === getPredict(lessonId).correct) lines = NOTES.right;
+      else lines = f.explained ? NOTES.shown : NOTES.wrong;
       return { lines: [...lines], stage: null, kind: 'nudge', misconception: null };
     }
 

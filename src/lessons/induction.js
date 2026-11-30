@@ -214,9 +214,9 @@ class InductionFigure extends Figure {
     await this.slide(X_OUT, 0.5);
     await wait(0.3);
     await this.slide(X_IN, 0.55);
-    this._auto = false;
     await wait(2.6);
     this._staging = false;
+    this._auto = false;
   }
 
   update(dt) {
@@ -232,7 +232,8 @@ class InductionFigure extends Figure {
     this.linkPrev = link;
     this.emf = damp(this.emf, clamp(raw, -9, 9), 16, dt);
     this.vel = damp(this.vel, vRaw, 12, dt);
-    if (Math.abs(this.emf) > Math.abs(this.peak)) this.peak = this.emf;
+    const byHand = !this._auto && !this._staging;
+    if (byHand && Math.abs(this.emf) > Math.abs(this.peak)) this.peak = this.emf;
 
     // galvanometer needle: a damped spring chasing the emf
     const target = clamp(this.emf / 5, -1.12, 1.12) * 0.28 * Math.PI;
@@ -262,7 +263,7 @@ class InductionFigure extends Figure {
     const inside = Math.abs(this.xm - CX) < 0.09;
     if (Math.abs(vRaw) > 0.04) { this.moved = true; this.still = 0; }
     else if (inside && this.moved) { this.still += dt; if (this.still > 1.6) { this.ran('hold-still'); this.moved = false; } }
-    if (Math.abs(this.emf) >= 4) this.done();
+    if (byHand && Math.abs(this.emf) >= 4) this.done();
     this._nt = (this._nt || 0) + dt;
     if (this._nt > 0.15) { this._nt = 0; this.notesChanged(); }
   }
