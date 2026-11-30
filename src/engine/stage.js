@@ -2,6 +2,7 @@
 
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mulberry32, lerp } from './util.js';
 
 function woodCanvas(size = 2048) {
@@ -61,13 +62,13 @@ function buildLamp() {
   const brass = new THREE.MeshStandardMaterial({ color: 0xb98a3a, metalness: 1, roughness: 0.34 });
   const brassDark = new THREE.MeshStandardMaterial({ color: 0x8a6425, metalness: 1, roughness: 0.48 });
 
-  const base = new THREE.Mesh(lathe([[0, 0], [0.5, 0], [0.5, 0.03], [0.46, 0.055], [0.3, 0.07], [0.12, 0.1], [0.06, 0.16], [0, 0.16]], 4), brass);
-  base.scale.set(1, 1, 0.62);
-  base.rotation.y = Math.PI / 4;
-  lamp.add(base);
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.035, 0.52), brassDark);
-  plinth.position.y = 0.0175;
-  lamp.add(plinth);
+  // a stepped brass foot: two rounded slabs and a turned boss
+  const plinth = new THREE.Mesh(new RoundedBoxGeometry(0.84, 0.05, 0.5, 4, 0.018), brassDark);
+  plinth.position.y = 0.025;
+  const step = new THREE.Mesh(new RoundedBoxGeometry(0.6, 0.045, 0.32, 4, 0.018), brass);
+  step.position.y = 0.07;
+  const boss = new THREE.Mesh(lathe([[0, 0.09], [0.11, 0.09], [0.1, 0.11], [0.06, 0.13], [0.045, 0.17], [0, 0.17]]), brass);
+  lamp.add(plinth, step, boss);
 
   const stem = new THREE.Mesh(lathe([[0.032, 0.1], [0.032, 0.5], [0.05, 0.53], [0.05, 0.56], [0.03, 0.59], [0.03, 1.22], [0.045, 1.25], [0.03, 1.3], [0, 1.3]]), brass);
   lamp.add(stem);
@@ -78,11 +79,13 @@ function buildLamp() {
   bar.position.set(0, 1.27, 0);
   lamp.add(bar);
   for (const sx of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.016, 10, 20, Math.PI * 0.55), brass);
-    arm.position.set(sx * 0.45, 1.27, 0.16);
-    arm.rotation.set(0, Math.PI / 2, 0);
-    arm.rotation.z = Math.PI * 0.5;
-    lamp.add(arm);
+    // each arm leans forward from the bar to the end of the shade
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.33, 10), brass);
+    arm.position.set(sx * 0.44, 1.385, 0.11);
+    arm.rotation.x = 0.76;
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.026, 14, 10), brass);
+    finial.position.set(sx * 0.46, 1.27, 0);
+    lamp.add(arm, finial);
   }
 
   // shade: half a green glass barrel, white inside
