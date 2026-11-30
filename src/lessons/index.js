@@ -3,8 +3,9 @@
 
 import { LESSONS } from '../tutor/items.js';
 import projectile from './projectile.js';
+import induction from './induction.js';
 
-const content = { projectile };
+const content = { projectile, induction };
 
 export const lessons = LESSONS
   .filter((m) => content[m.id])
