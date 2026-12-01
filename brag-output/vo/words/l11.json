@@ -1,0 +1,122 @@
+[
+  {
+    "id": "w0",
+    "text": "And",
+    "start": 0,
+    "end": 0.24
+  },
+  {
+    "id": "w1",
+    "text": "you",
+    "start": 0.24,
+    "end": 0.32
+  },
+  {
+    "id": "w2",
+    "text": "can",
+    "start": 0.32,
+    "end": 0.48
+  },
+  {
+    "id": "w3",
+    "text": "ask",
+    "start": 0.48,
+    "end": 0.8
+  },
+  {
+    "id": "w4",
+    "text": "it",
+    "start": 0.8,
+    "end": 0.96
+  },
+  {
+    "id": "w5",
+    "text": "anything",
+    "start": 0.96,
+    "end": 1.44
+  },
+  {
+    "id": "w6",
+    "text": "about",
+    "start": 1.44,
+    "end": 1.68
+  },
+  {
+    "id": "w7",
+    "text": "the",
+    "start": 1.68,
+    "end": 1.92
+  },
+  {
+    "id": "w8",
+    "text": "page.",
+    "start": 1.92,
+    "end": 2.56
+  },
+  {
+    "id": "w9",
+    "text": "It",
+    "start": 2.56,
+    "end": 2.8
+  },
+  {
+    "id": "w10",
+    "text": "answers",
+    "start": 2.8,
+    "end": 3.36
+  },
+  {
+    "id": "w11",
+    "text": "in",
+    "start": 3.36,
+    "end": 3.6
+  },
+  {
+    "id": "w12",
+    "text": "handwriting,",
+    "start": 3.6,
+    "end": 4.4
+  },
+  {
+    "id": "w13",
+    "text": "then",
+    "start": 4.48,
+    "end": 4.8
+  },
+  {
+    "id": "w14",
+    "text": "runs",
+    "start": 4.8,
+    "end": 5.2
+  },
+  {
+    "id": "w15",
+    "text": "the",
+    "start": 5.2,
+    "end": 5.36
+  },
+  {
+    "id": "w16",
+    "text": "experiment",
+    "start": 5.36,
+    "end": 5.92
+  },
+  {
+    "id": "w17",
+    "text": "that",
+    "start": 5.92,
+    "end": 6.08
+  },
+  {
+    "id": "w18",
+    "text": "settles",
+    "start": 6.08,
+    "end": 6.64
+  },
+  {
+    "id": "w19",
+    "text": "it.",
+    "start": 6.64,
+    "end": 6.8
+  }
+]

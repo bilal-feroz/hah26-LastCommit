@@ -1,0 +1,32 @@
+[
+  {
+    "id": "w0",
+    "text": "Wrong",
+    "start": 0,
+    "end": 0.4
+  },
+  {
+    "id": "w1",
+    "text": "ideas",
+    "start": 0.4,
+    "end": 0.8
+  },
+  {
+    "id": "w2",
+    "text": "survive",
+    "start": 0.8,
+    "end": 1.28
+  },
+  {
+    "id": "w3",
+    "text": "right",
+    "start": 1.28,
+    "end": 1.52
+  },
+  {
+    "id": "w4",
+    "text": "answers.",
+    "start": 1.52,
+    "end": 2.08
+  }
+]

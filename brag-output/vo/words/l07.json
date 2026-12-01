@@ -1,0 +1,104 @@
+[
+  {
+    "id": "w0",
+    "text": "Then",
+    "start": 0,
+    "end": 0.24
+  },
+  {
+    "id": "w1",
+    "text": "the",
+    "start": 0.24,
+    "end": 0.32
+  },
+  {
+    "id": "w2",
+    "text": "diagram",
+    "start": 0.32,
+    "end": 0.96
+  },
+  {
+    "id": "w3",
+    "text": "stands",
+    "start": 0.96,
+    "end": 1.28
+  },
+  {
+    "id": "w4",
+    "text": "up",
+    "start": 1.28,
+    "end": 1.44
+  },
+  {
+    "id": "w5",
+    "text": "off",
+    "start": 1.44,
+    "end": 1.68
+  },
+  {
+    "id": "w6",
+    "text": "the",
+    "start": 1.68,
+    "end": 1.84
+  },
+  {
+    "id": "w7",
+    "text": "paper.",
+    "start": 1.84,
+    "end": 2.48
+  },
+  {
+    "id": "w8",
+    "text": "As",
+    "start": 2.48,
+    "end": 2.72
+  },
+  {
+    "id": "w9",
+    "text": "a",
+    "start": 2.72,
+    "end": 2.8
+  },
+  {
+    "id": "w10",
+    "text": "model",
+    "start": 2.8,
+    "end": 3.12
+  },
+  {
+    "id": "w11",
+    "text": "you",
+    "start": 3.2,
+    "end": 3.44
+  },
+  {
+    "id": "w12",
+    "text": "can",
+    "start": 3.44,
+    "end": 3.6
+  },
+  {
+    "id": "w13",
+    "text": "drag,",
+    "start": 3.6,
+    "end": 4.16
+  },
+  {
+    "id": "w14",
+    "text": "fire,",
+    "start": 4.16,
+    "end": 4.72
+  },
+  {
+    "id": "w15",
+    "text": "and",
+    "start": 4.72,
+    "end": 4.96
+  },
+  {
+    "id": "w16",
+    "text": "break.",
+    "start": 4.96,
+    "end": 5.36
+  }
+]

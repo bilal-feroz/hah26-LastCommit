@@ -1,0 +1,44 @@
+[
+  {
+    "id": "w0",
+    "text": "But",
+    "start": 0,
+    "end": 0.24
+  },
+  {
+    "id": "w1",
+    "text": "the",
+    "start": 0.24,
+    "end": 0.32
+  },
+  {
+    "id": "w2",
+    "text": "picture",
+    "start": 0.32,
+    "end": 0.64
+  },
+  {
+    "id": "w3",
+    "text": "can't",
+    "start": 0.64,
+    "end": 0.96
+  },
+  {
+    "id": "w4",
+    "text": "answer.",
+    "start": 0.96,
+    "end": 1.44
+  },
+  {
+    "id": "w5",
+    "text": "What",
+    "start": 1.44,
+    "end": 1.68
+  },
+  {
+    "id": "w6",
+    "text": "if?",
+    "start": 1.68,
+    "end": 2
+  }
+]

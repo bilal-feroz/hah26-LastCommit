@@ -1,0 +1,86 @@
+[
+  {
+    "id": "w0",
+    "text": "A",
+    "start": 0,
+    "end": 0.16
+  },
+  {
+    "id": "w1",
+    "text": "student",
+    "start": 0.16,
+    "end": 0.48
+  },
+  {
+    "id": "w2",
+    "text": "sees",
+    "start": 0.48,
+    "end": 0.88
+  },
+  {
+    "id": "w3",
+    "text": "one",
+    "start": 0.88,
+    "end": 1.04
+  },
+  {
+    "id": "w4",
+    "text": "printed",
+    "start": 1.04,
+    "end": 1.44
+  },
+  {
+    "id": "w5",
+    "text": "parabola,",
+    "start": 1.44,
+    "end": 2.48
+  },
+  {
+    "id": "w6",
+    "text": "memorizes",
+    "start": 2.48,
+    "end": 3.2
+  },
+  {
+    "id": "w7",
+    "text": "the",
+    "start": 3.2,
+    "end": 3.28
+  },
+  {
+    "id": "w8",
+    "text": "formula",
+    "start": 3.28,
+    "end": 3.76
+  },
+  {
+    "id": "w9",
+    "text": "beside",
+    "start": 3.76,
+    "end": 4.08
+  },
+  {
+    "id": "w10",
+    "text": "it,",
+    "start": 4.08,
+    "end": 4.4
+  },
+  {
+    "id": "w11",
+    "text": "and",
+    "start": 4.4,
+    "end": 4.64
+  },
+  {
+    "id": "w12",
+    "text": "moves",
+    "start": 4.64,
+    "end": 4.96
+  },
+  {
+    "id": "w13",
+    "text": "on.",
+    "start": 4.96,
+    "end": 5.28
+  }
+]

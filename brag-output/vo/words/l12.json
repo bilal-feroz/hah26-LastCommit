@@ -1,0 +1,80 @@
+[
+  {
+    "id": "w0",
+    "text": "Under",
+    "start": 0,
+    "end": 0.32
+  },
+  {
+    "id": "w1",
+    "text": "the",
+    "start": 0.32,
+    "end": 0.4
+  },
+  {
+    "id": "w2",
+    "text": "paper,",
+    "start": 0.4,
+    "end": 0.88
+  },
+  {
+    "id": "w3",
+    "text": "there",
+    "start": 0.88,
+    "end": 1.04
+  },
+  {
+    "id": "w4",
+    "text": "are",
+    "start": 1.04,
+    "end": 1.2
+  },
+  {
+    "id": "w5",
+    "text": "two",
+    "start": 1.2,
+    "end": 1.36
+  },
+  {
+    "id": "w6",
+    "text": "kinds",
+    "start": 1.36,
+    "end": 1.6
+  },
+  {
+    "id": "w7",
+    "text": "of",
+    "start": 1.6,
+    "end": 1.76
+  },
+  {
+    "id": "w8",
+    "text": "AI,",
+    "start": 1.76,
+    "end": 2.56
+  },
+  {
+    "id": "w9",
+    "text": "kept",
+    "start": 2.56,
+    "end": 2.88
+  },
+  {
+    "id": "w10",
+    "text": "apart",
+    "start": 2.88,
+    "end": 3.2
+  },
+  {
+    "id": "w11",
+    "text": "on",
+    "start": 3.2,
+    "end": 3.36
+  },
+  {
+    "id": "w12",
+    "text": "purpose.",
+    "start": 3.36,
+    "end": 3.84
+  }
+]

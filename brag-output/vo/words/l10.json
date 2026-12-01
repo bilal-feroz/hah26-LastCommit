@@ -1,0 +1,74 @@
+[
+  {
+    "id": "w0",
+    "text": "It",
+    "start": 0,
+    "end": 0.24
+  },
+  {
+    "id": "w1",
+    "text": "explains",
+    "start": 0.24,
+    "end": 0.72
+  },
+  {
+    "id": "w2",
+    "text": "itself",
+    "start": 0.72,
+    "end": 1.04
+  },
+  {
+    "id": "w3",
+    "text": "out",
+    "start": 1.04,
+    "end": 1.28
+  },
+  {
+    "id": "w4",
+    "text": "loud,",
+    "start": 1.28,
+    "end": 1.76
+  },
+  {
+    "id": "w5",
+    "text": "while",
+    "start": 1.76,
+    "end": 2.08
+  },
+  {
+    "id": "w6",
+    "text": "the",
+    "start": 2.08,
+    "end": 2.16
+  },
+  {
+    "id": "w7",
+    "text": "figure",
+    "start": 2.16,
+    "end": 2.48
+  },
+  {
+    "id": "w8",
+    "text": "acts",
+    "start": 2.48,
+    "end": 2.88
+  },
+  {
+    "id": "w9",
+    "text": "out",
+    "start": 2.88,
+    "end": 3.04
+  },
+  {
+    "id": "w10",
+    "text": "the",
+    "start": 3.04,
+    "end": 3.12
+  },
+  {
+    "id": "w11",
+    "text": "words.",
+    "start": 3.12,
+    "end": 3.52
+  }
+]

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "w0",
+    "text": "Physics",
+    "start": 0,
+    "end": 0.48
+  },
+  {
+    "id": "w1",
+    "text": "is",
+    "start": 0.48,
+    "end": 0.64
+  },
+  {
+    "id": "w2",
+    "text": "taught",
+    "start": 0.64,
+    "end": 0.96
+  },
+  {
+    "id": "w3",
+    "text": "from",
+    "start": 0.96,
+    "end": 1.2
+  },
+  {
+    "id": "w4",
+    "text": "still",
+    "start": 1.2,
+    "end": 1.6
+  },
+  {
+    "id": "w5",
+    "text": "pictures",
+    "start": 1.6,
+    "end": 1.92
+  },
+  {
+    "id": "w6",
+    "text": "of",
+    "start": 1.92,
+    "end": 2.08
+  },
+  {
+    "id": "w7",
+    "text": "moving",
+    "start": 2.08,
+    "end": 2.4
+  },
+  {
+    "id": "w8",
+    "text": "things.",
+    "start": 2.4,
+    "end": 2.88
+  }
+]

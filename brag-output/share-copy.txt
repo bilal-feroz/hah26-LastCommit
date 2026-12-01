@@ -1,0 +1,3 @@
+Prayog is a physics textbook that performs its own experiments, and learns its reader.
+Turn a page, a pen draws the diagram, and it stands up off the paper as a model you can drag, fire and break.
+Try it: https://hah26-lastcommit.vercel.app

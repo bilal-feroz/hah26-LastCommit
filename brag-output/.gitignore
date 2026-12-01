@@ -1,0 +1,17 @@
+# The film itself and everything heavy or regenerated stays out of git:
+# the render, the footage takes, the audio, and the tools' own working files.
+brag.mp4
+render.log
+composition/assets/video/
+composition/assets/audio/
+composition/.hyperframes/
+composition/AGENTS.md
+composition/CLAUDE.md
+vo/*.wav
+vo/l*.txt
+vo/*.log
+build/site/
+build/clips/
+build/plates/
+build/look/
+build/capture/node_modules/

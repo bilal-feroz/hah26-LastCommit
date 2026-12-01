@@ -1,0 +1,134 @@
+[
+  {
+    "id": "w0",
+    "text": "The",
+    "start": 0,
+    "end": 0.24
+  },
+  {
+    "id": "w1",
+    "text": "first",
+    "start": 0.24,
+    "end": 0.48
+  },
+  {
+    "id": "w2",
+    "text": "is",
+    "start": 0.48,
+    "end": 0.72
+  },
+  {
+    "id": "w3",
+    "text": "a",
+    "start": 0.72,
+    "end": 0.8
+  },
+  {
+    "id": "w4",
+    "text": "small",
+    "start": 0.8,
+    "end": 1.2
+  },
+  {
+    "id": "w5",
+    "text": "model",
+    "start": 1.2,
+    "end": 1.44
+  },
+  {
+    "id": "w6",
+    "text": "of",
+    "start": 1.6,
+    "end": 1.68
+  },
+  {
+    "id": "w7",
+    "text": "the",
+    "start": 1.68,
+    "end": 1.84
+  },
+  {
+    "id": "w8",
+    "text": "reader.",
+    "start": 1.84,
+    "end": 2.64
+  },
+  {
+    "id": "w9",
+    "text": "One",
+    "start": 2.64,
+    "end": 3.04
+  },
+  {
+    "id": "w10",
+    "text": "number",
+    "start": 3.04,
+    "end": 3.44
+  },
+  {
+    "id": "w11",
+    "text": "for",
+    "start": 3.44,
+    "end": 3.6
+  },
+  {
+    "id": "w12",
+    "text": "every",
+    "start": 3.6,
+    "end": 3.92
+  },
+  {
+    "id": "w13",
+    "text": "chapter,",
+    "start": 3.92,
+    "end": 4.64
+  },
+  {
+    "id": "w14",
+    "text": "and",
+    "start": 4.64,
+    "end": 4.88
+  },
+  {
+    "id": "w15",
+    "text": "one",
+    "start": 4.88,
+    "end": 5.12
+  },
+  {
+    "id": "w16",
+    "text": "for",
+    "start": 5.12,
+    "end": 5.28
+  },
+  {
+    "id": "w17",
+    "text": "each",
+    "start": 5.28,
+    "end": 5.52
+  },
+  {
+    "id": "w18",
+    "text": "of",
+    "start": 5.52,
+    "end": 5.76
+  },
+  {
+    "id": "w19",
+    "text": "18",
+    "start": 5.76,
+    "end": 6.16
+  },
+  {
+    "id": "w20",
+    "text": "wrong",
+    "start": 6.16,
+    "end": 6.56
+  },
+  {
+    "id": "w21",
+    "text": "ideas.",
+    "start": 6.56,
+    "end": 7.2
+  }
+]

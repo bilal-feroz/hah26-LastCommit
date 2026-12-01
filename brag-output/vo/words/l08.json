@@ -1,0 +1,80 @@
+[
+  {
+    "id": "w0",
+    "text": "Six",
+    "start": 0,
+    "end": 0.4
+  },
+  {
+    "id": "w1",
+    "text": "lessons",
+    "start": 0.4,
+    "end": 0.8
+  },
+  {
+    "id": "w2",
+    "text": "straight",
+    "start": 0.96,
+    "end": 1.28
+  },
+  {
+    "id": "w3",
+    "text": "from",
+    "start": 1.36,
+    "end": 1.52
+  },
+  {
+    "id": "w4",
+    "text": "the",
+    "start": 1.52,
+    "end": 1.6
+  },
+  {
+    "id": "w5",
+    "text": "school",
+    "start": 1.6,
+    "end": 1.92
+  },
+  {
+    "id": "w6",
+    "text": "syllabus.",
+    "start": 1.92,
+    "end": 3.04
+  },
+  {
+    "id": "w7",
+    "text": "One",
+    "start": 3.04,
+    "end": 3.36
+  },
+  {
+    "id": "w8",
+    "text": "page,",
+    "start": 3.36,
+    "end": 3.84
+  },
+  {
+    "id": "w9",
+    "text": "one",
+    "start": 3.84,
+    "end": 4
+  },
+  {
+    "id": "w10",
+    "text": "idea,",
+    "start": 4.08,
+    "end": 4.56
+  },
+  {
+    "id": "w11",
+    "text": "one",
+    "start": 4.56,
+    "end": 4.72
+  },
+  {
+    "id": "w12",
+    "text": "experiment.",
+    "start": 4.88,
+    "end": 5.44
+  }
+]

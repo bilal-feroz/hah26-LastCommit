@@ -1,0 +1,110 @@
+[
+  {
+    "id": "w0",
+    "text": "It",
+    "start": 0,
+    "end": 0.24
+  },
+  {
+    "id": "w1",
+    "text": "looks",
+    "start": 0.24,
+    "end": 0.48
+  },
+  {
+    "id": "w2",
+    "text": "like",
+    "start": 0.48,
+    "end": 0.64
+  },
+  {
+    "id": "w3",
+    "text": "a",
+    "start": 0.64,
+    "end": 0.72
+  },
+  {
+    "id": "w4",
+    "text": "real",
+    "start": 0.72,
+    "end": 0.96
+  },
+  {
+    "id": "w5",
+    "text": "book",
+    "start": 0.96,
+    "end": 1.2
+  },
+  {
+    "id": "w6",
+    "text": "on",
+    "start": 1.2,
+    "end": 1.36
+  },
+  {
+    "id": "w7",
+    "text": "a",
+    "start": 1.36,
+    "end": 1.52
+  },
+  {
+    "id": "w8",
+    "text": "desk.",
+    "start": 1.52,
+    "end": 2.16
+  },
+  {
+    "id": "w9",
+    "text": "Turn",
+    "start": 2.16,
+    "end": 2.64
+  },
+  {
+    "id": "w10",
+    "text": "a",
+    "start": 2.64,
+    "end": 2.72
+  },
+  {
+    "id": "w11",
+    "text": "page,",
+    "start": 2.72,
+    "end": 3.12
+  },
+  {
+    "id": "w12",
+    "text": "and",
+    "start": 3.12,
+    "end": 3.36
+  },
+  {
+    "id": "w13",
+    "text": "a",
+    "start": 3.36,
+    "end": 3.52
+  },
+  {
+    "id": "w14",
+    "text": "pen",
+    "start": 3.52,
+    "end": 3.84
+  },
+  {
+    "id": "w15",
+    "text": "draws",
+    "start": 3.84,
+    "end": 4.16
+  },
+  {
+    "id": "w16",
+    "text": "the",
+    "start": 4.16,
+    "end": 4.32
+  },
+  {
+    "id": "w17",
+    "text": "diagram.",
+    "start": 4.32,
+    "end": 5.04
+  }
+]
