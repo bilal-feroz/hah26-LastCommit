@@ -97,27 +97,25 @@ written for this project.
 ### Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph B["In the reader's browser"]
-    direction TB
-    Book["The 3D book<br/>one WebGL scene: desk, pages, figures"]
     Lessons["Six lessons<br/>live physics simulations"]
     Voice["Narration<br/>seven recorded clips"]
+    Book["The 3D book<br/>desk, pages and figures in one WebGL scene"]
     Model["Learner model<br/>what the reader knows,<br/>which wrong ideas they hold"]
+    Lessons --> Book
+    Voice --> Book
+    Book -- "answers and experiments" --> Model
+    Model -- "note, next question, report" --> Book
   end
-  subgraph S["Our server function"]
-    Tutor["/api/tutor<br/>holds the key, writes every prompt,<br/>physics-only filter, rate limits"]
+  subgraph S["Our server function: /api/tutor"]
+    Tutor["Holds the key, writes every prompt,<br/>physics-only filter, rate limits"]
   end
   Claude["Claude API"]
 
-  Lessons --> Book
-  Voice --> Book
-  Book -- "answers and experiments" --> Model
-  Model -- "note, next question, report" --> Book
   Book -- "an answer, or one question" --> Tutor
-  Tutor --> Claude
-  Claude -- "one sentence, steps for the figure" --> Tutor
-  Tutor --> Book
+  Tutor -- "one sentence, steps for the figure" --> Book
+  Tutor <--> Claude
 ```
 
 In plain words:
